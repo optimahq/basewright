@@ -2,7 +2,7 @@
 //
 // basewright-ci — the command-line entry point of @basewright/ci.
 //
-// sync is lib/sync.mjs, onboard lib/onboard.mjs. `basewright-ci <cmd> --help`
+// sync and reset-labels are lib/sync.mjs, onboard lib/onboard.mjs. `basewright-ci <cmd> --help`
 // prints the command's own help.
 
 import { spawnSync } from 'node:child_process'
@@ -13,7 +13,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { onboard } from '../lib/onboard.mjs'
-import { sync } from '../lib/sync.mjs'
+import { resetLabels, sync } from '../lib/sync.mjs'
 
 const BIN_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = dirname(BIN_DIR)
@@ -22,7 +22,8 @@ const COMMITLINT_CONFIG = join(ROOT, 'commitlint.config.mjs')
 const HELP = `Usage: basewright-ci <command> [options]
 
 Commands:
-  sync           Push variables, secrets, settings and rulesets to this repo
+  sync           Push variables, secrets, settings, rulesets and labels to this repo
+  reset-labels   Delete this repo's other labels, then create the shared ones
   onboard        Add the shared workflows, hook and rules to a repo, then sync it
   commit-msg     Validate a commit message (the husky commit-msg hook calls this)
   version        Print the package version
@@ -77,6 +78,8 @@ async function main(argv) {
   switch (command) {
     case 'sync':
       return sync(args)
+    case 'reset-labels':
+      return resetLabels(args)
     case 'onboard':
       return onboard(args)
     case 'commit-msg':

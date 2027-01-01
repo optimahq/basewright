@@ -3,7 +3,7 @@
 One set of CI/CD rules for all your GitHub repos:
 
 - **Composite GitHub Actions**: they open work and release PRs with AI descriptions, check every PR, and cut semver releases from Conventional Commits.
-- **A CLI** (`basewright-ci`): it onboards a repo and keeps its Actions variables, secrets, settings and branch rulesets in sync.
+- **A CLI** (`basewright-ci`): it onboards a repo and keeps its Actions variables, secrets, settings, branch rulesets and labels in sync.
 - **A commitlint `commit-msg` hook** and a **Renovate preset** for the shared tooling.
 
 Repos call the actions pinned to a major tag (`optimahq/basewright/packages/ci/actions/<name>@ci-v3`), so fixes reach every repo with each release, with nothing to copy around.
@@ -221,6 +221,15 @@ Each setting comes from two layers, and the repo's own value wins:
 | repository settings | `config/repo-settings.json`   | `.github/repo-settings.json`       |
 | branch rulesets     | `config/rulesets/<file>.json` | `.github/rulesets/<file>.json`     |
 
+`sync` also makes the PR labels match: one per work type, `release` and `ship`, the same in every repo. It deletes the labels GitHub adds to a new repo (`bug`, `enhancement`, …), which also takes them off the issues and PRs that have them, so it lists them and asks first (`--yes` skips the question). Labels you made yourself stay. To leave all labels alone, pass `--skip labels`.
+
+To clear a repo's old labels too, run `reset-labels`. It deletes **every** label that isn't one of the shared ones, then creates those, and touches nothing else. Deleted labels can't be restored, so look at the dry run first:
+
+```sh
+npx @basewright/ci reset-labels --dry-run
+npx @basewright/ci reset-labels
+```
+
 How the layers combine:
 
 - **JSON files** deep-merge.
@@ -247,7 +256,7 @@ Repo variables (`.github/actions.env`) or the shared `config/actions.env`:
 | `actions/pr-checks`                 | commitlint on the title and commits, then Danger rules for the PR's kind                                  |
 | `actions/release`                   | verifies, fast-forwards, tags and publishes the release on the `ship` label                               |
 | `actions/setup`                     | `actions/checkout` + `actions/setup-node`, every input of both settable                                   |
-| `bin/`, `lib/`                      | the `basewright-ci` CLI: `onboard`, `sync`, `commit-msg`                                                  |
+| `bin/`, `lib/`                      | the `basewright-ci` CLI: `onboard`, `sync`, `reset-labels`, `commit-msg`                                  |
 | `templates/`                        | the files `onboard` writes into a repo                                                                    |
 | `config/`                           | types, shared variables, repo settings, rulesets, the git-cliff config                                    |
 | `renovate/tooling.json`             | Renovate preset for the shared tooling (`github>optimahq/basewright//packages/ci/renovate/tooling#ci-v3`) |
