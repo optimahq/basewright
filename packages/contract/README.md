@@ -131,7 +131,7 @@ app.use(
   errorHandler({
     mapError: error =>
       error instanceof RowMissing ? new HttpError({ status: 404, code: 'NOT_FOUND' }) : undefined,
-    report: (error, { requestId }) => logger.error({ error, requestId }),
+    report: (error, { requestId }) => logger.error({ err: error, requestId }),
   }),
 )
 ```
