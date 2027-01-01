@@ -14,13 +14,9 @@
     "dist"
   ],
   "exports": {
-    "./http": {
-      "types": "./dist/http/index.d.ts",
-      "default": "./dist/http/index.js"
-    },
-    "./common": {
-      "types": "./dist/common/index.d.ts",
-      "default": "./dist/common/index.js"
+    ".": {
+      "types": "./dist/generic/shared/index.d.ts",
+      "default": "./dist/generic/shared/index.js"
     },
     "./node-express": {
       "types": "./dist/profiles/node-express/index.d.ts",
@@ -30,12 +26,12 @@
   },
   "scripts": {
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
-    "build": "npm run clean && tsc -p src/server && tsc -p src/profiles && tsc",
+    "build": "npm run clean && tsc -p src/generic/server && tsc -p src/profiles && tsc",
     "prepare": "npm run build",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit && tsc -p src/server --noEmit && tsc -p src/profiles --noEmit && tsc -p test",
+    "typecheck": "tsc --noEmit && tsc -p src/generic/server --noEmit && tsc -p src/profiles --noEmit && tsc -p test",
     "test": "node --test",
     "validate": "npm run build && npm run lint && npm run format:check && npm run typecheck && npm test",
     "prepublishOnly": "npm run validate"

@@ -1,4 +1,4 @@
-import { CORE_ERROR_CODES } from '../http/index.js'
+import { CORE_ERROR_CODES } from '../shared/index.js'
 import { HttpError } from './http-error.js'
 
 // The errors a server sends by itself, the same whatever framework it runs on.

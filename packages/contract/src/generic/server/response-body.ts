@@ -1,4 +1,9 @@
-import type { ErrorResponse, Pagination, ResponseMetadata, SuccessResponse } from '../http/index.js'
+import type {
+  ErrorResponse,
+  Pagination,
+  ResponseMetadata,
+  SuccessResponse,
+} from '../shared/index.js'
 import type { HttpError } from './http-error.js'
 import type { Reply, ReplyOptions } from './reply.js'
 

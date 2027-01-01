@@ -1,15 +1,5 @@
 import { z } from 'zod'
-
-export const paginationSchema = z.object({
-  page: z.number().int().min(1),
-  size: z.number().int().min(1),
-  total: z.number().int().min(0),
-  totalPages: z.number().int().min(0),
-  hasNextPage: z.boolean(),
-  hasPreviousPage: z.boolean(),
-})
-
-export type Pagination = z.output<typeof paginationSchema>
+import { paginationSchema } from '../lists/pagination.js'
 
 /** `meta` on every response, success or error. `pagination` only on the list endpoints. */
 export const responseMetadataSchema = z.object({

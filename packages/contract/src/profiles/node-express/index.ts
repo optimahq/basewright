@@ -5,7 +5,7 @@ export {
   type Reply,
   type ReplyOptions,
   type RequestSchemas,
-} from '../../server/index.js'
+} from '../../generic/server/index.js'
 export * from './error-handler.js'
 export * from './mount-route.js'
 export * from './not-found-handler.js'

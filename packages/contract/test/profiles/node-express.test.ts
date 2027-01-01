@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import { test, type TestContext } from 'node:test'
-import { nonEmptyStringSchema, paginationQuerySchema } from '@basewright/contract/common'
 import {
   defineRoute,
   errorResponseSchema,
+  nonEmptyStringSchema,
+  paginationQuerySchema,
   successResponseSchema,
   validationErrorDetailsSchema,
-} from '@basewright/contract/http'
+} from '@basewright/contract'
 import {
   HttpError,
   errorHandler,

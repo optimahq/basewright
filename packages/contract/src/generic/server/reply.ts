@@ -1,4 +1,4 @@
-import type { Pagination } from '../http/index.js'
+import type { Pagination } from '../shared/index.js'
 
 export type ReplyOptions = {
   /** 200 when left out. */

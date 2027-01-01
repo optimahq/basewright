@@ -9,14 +9,28 @@ built on this one.
 npm install @basewright/contract zod
 ```
 
-`zod` is a peer dependency, so an app has one copy of it. `/http` and `/common`
-import nothing else: the same code runs in Node, browsers and React Native.
+`zod` is a peer dependency, so an app has one copy of it. `@basewright/contract`
+imports nothing else: the same code runs in Node, browsers and React Native.
 
-| Entry point                         | What it holds                                                                          |
-| ----------------------------------- | -------------------------------------------------------------------------------------- |
-| `@basewright/contract/http`         | the success and error responses, `CORE_ERROR_CODES`, validation details, `defineRoute` |
-| `@basewright/contract/common`       | pagination, search and sort in a query string, ids, non-empty strings, JSON, limits    |
-| `@basewright/contract/node-express` | for the API only: serves the endpoints with Express 5                                  |
+| Entry point                         | For                     | What it holds                                                                     |
+| ----------------------------------- | ----------------------- | --------------------------------------------------------------------------------- |
+| `@basewright/contract`              | the API and its clients | responses, errors, `defineRoute`, lists (pages, search, sorting), ids, text, JSON |
+| `@basewright/contract/node-express` | the API only            | serves the endpoints with Express 5                                               |
+
+The source has the same two halves:
+
+```text
+src/
+  generic/          the same for every project
+    shared/         the API and its clients: @basewright/contract
+    server/         any JSON API over HTTP on Node, whatever the framework
+  profiles/         one folder per framework
+    node-express/   @basewright/contract/node-express
+```
+
+Imports go one way: a profile uses `server` and `shared`, `server` uses `shared`,
+and no profile uses another. `server` is not an entry point: each profile exports
+the parts an API needs, such as `HttpError`.
 
 ## Endpoints
 
@@ -24,7 +38,7 @@ Write an endpoint's method and path once. The path's parameters come from the
 pattern, so a caller cannot forget one, and each value is encoded.
 
 ```ts
-import { defineRoute } from '@basewright/contract/http'
+import { defineRoute } from '@basewright/contract'
 
 export const PROJECT_ROUTES = {
   list: defineRoute('GET', '/projects'),
@@ -59,7 +73,7 @@ installed client still understands an error with a code newer than it is.
 Start from the codes every API has, and add the project's own:
 
 ```ts
-import { CORE_ERROR_CODES } from '@basewright/contract/http'
+import { CORE_ERROR_CODES } from '@basewright/contract'
 
 export const API_ERROR_CODES = {
   ...CORE_ERROR_CODES,
@@ -73,7 +87,7 @@ read them with `validationErrorDetailsSchema`.
 ## List endpoints
 
 ```ts
-import { paginationQuerySchema, searchTermQuerySchema } from '@basewright/contract/common'
+import { paginationQuerySchema, searchTermQuerySchema } from '@basewright/contract'
 
 export const getProjectsQuerySchema = paginationQuerySchema.extend({
   q: searchTermQuerySchema,

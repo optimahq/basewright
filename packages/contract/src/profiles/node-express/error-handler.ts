@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, Request } from 'express'
-import { HttpError, refusedRequest, unexpectedError } from '../../server/index.js'
+import { HttpError, refusedRequest, unexpectedError } from '../../generic/server/index.js'
 import { requestIdOf, sendError } from './send.js'
 
 export type ErrorHandlerOptions = {
