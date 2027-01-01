@@ -48,6 +48,7 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       sha: ${{ steps.release.outputs.sha }}
+      packages: ${{ steps.release.outputs.packages }}
     steps:
       # The PR's head, with full history and the tags: git-cliff computes the
       # version from them. Credentials stay: the job pushes main and dev.
@@ -66,6 +67,13 @@ jobs:
         #     pr-check / Release PR
         #     Validate
 
+  # A repo that lists its packages in .github/release-packages.json has a tag per
+  # package, and no single one. There, use `packages` in the `if`, and pass
+  # `packages` and `sha` in place of `tag` (deploy.yml has the other half):
+  #   if: ${{ needs.release.outputs.packages != '' }}
+  #   with:
+  #     packages: ${{ needs.release.outputs.packages }}
+  #     sha: ${{ needs.release.outputs.sha }}
   deploy:
     needs: release
     if: ${{ needs.release.outputs.tag != '' }}

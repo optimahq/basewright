@@ -71,6 +71,15 @@ jobs:
       # - run: npm ci
       # - run: npm publish --provenance --access public
       #
+      # Several npm packages, listed in .github/release-packages.json: take
+      # `packages` and `sha` (type: string) as the inputs of workflow_call, pass
+      # them from release.yml, and check out `${{ inputs.sha || inputs.tag }}`.
+      # Add node-registry-url as above, then:
+      # - uses: __CI_REPO__/actions/publish-npm@__CI_REF__
+      #   with:
+      #     packages: ${{ inputs.packages }}
+      #     tag: ${{ inputs.tag }}   # a run by hand, <package>-vX.Y.Z
+      #
       # A container image on GHCR (packages: write):
       # - uses: docker/login-action@v3
       #   with:

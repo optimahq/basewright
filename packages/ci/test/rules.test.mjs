@@ -84,9 +84,10 @@ test('a release tag never moves or goes away; the major tag still moves', () => 
   assert.equal(bypass_actors, undefined)
   // No `creation`: the Release workflow creates the tag.
   assert.deepEqual(rules.map(rule => rule.type).sort(), ['deletion', 'update'])
-  const [pattern] = conditions.ref_name.include
-  assert.ok(matchesGlob('refs/tags/v2.3.2', pattern))
-  assert.ok(!matchesGlob('refs/tags/v2', pattern))
+  const covered = tag =>
+    conditions.ref_name.include.some(pattern => matchesGlob(`refs/tags/${tag}`, pattern))
+  for (const tag of ['v2.3.2', 'ci-v3.0.0', 'api-client-v10.20.30']) assert.ok(covered(tag), tag)
+  for (const tag of ['v2', 'ci-v3']) assert.ok(!covered(tag), tag)
 })
 
 test('main and dev are never force-pushed and stay linear: the release only fast-forwards them', () => {

@@ -2,7 +2,7 @@
 # Deploy — publishes the packages of a release to npm.
 #
 # release.yml calls it with what it released, in the order of
-# .github/release-packages.json. packages/ci/scripts/publish-npm.sh does the work
+# .github/release-packages.json. ./packages/ci/actions/publish-npm does the work
 # and skips a version npm already has: after a failed publish, re-run the job. To
 # publish one tag by hand (Actions → Deploy → Run workflow), give it as
 # <package>-vX.Y.Z.
@@ -61,8 +61,7 @@ jobs:
           checkout-ref: ${{ inputs.sha || inputs.tag }}
           node-registry-url: https://registry.npmjs.org
 
-      - name: Publish
-        env:
-          PACKAGES: ${{ inputs.packages }}
-          TAG: ${{ inputs.tag }}
-        run: bash packages/ci/scripts/publish-npm.sh
+      - uses: ./packages/ci/actions/publish-npm
+        with:
+          packages: ${{ inputs.packages }}
+          tag: ${{ inputs.tag }}

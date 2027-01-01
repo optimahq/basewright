@@ -71,6 +71,10 @@ test('dev behind main fails; a major release warns', () => {
   assert.match(major.warnings[0], /\*\*major\*\*/)
 })
 
+test('a package left with a dependency it refuses fails', () => {
+  failsWith(check({ rangeProblems: ['`contract` goes to v2.0.0, but …'] }), /goes to v2\.0\.0/)
+})
+
 test('a merge commit on dev fails: main only fast-forwards', () => {
   failsWith(check({ mergeCommits: 1 }), /`dev` has 1 merge commit: history must stay linear/)
 })

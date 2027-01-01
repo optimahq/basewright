@@ -18,6 +18,7 @@ export const SHIP_LABEL = 'ship'
  * @param pr            as for checkWorkPr (work-pr/rules.mjs)
  * @param releaseTitle  the title scripts/release-title.mjs computes for the
  *                      PR's head; '' when it found nothing to release
+ * @param rangeProblems  bump-packages.mjs's rangeProblems() of a repo that lists its packages
  * @param behindBy      commits on the release branch that dev does not have
  * @param mergeCommits  merge commits on dev that the release branch does not have
  * @returns {{ fails: string[], warnings: string[], messages: string[] }}
@@ -27,6 +28,7 @@ export function checkReleasePr({
   releaseTitle,
   projects = [],
   projectsError = '',
+  rangeProblems = [],
   behindBy = 0,
   mergeCommits = 0,
   config,
@@ -59,6 +61,8 @@ export function checkReleasePr({
   }
 
   fails.push(...checkTracking({ pr, projects, projectsError, config }))
+
+  fails.push(...rangeProblems)
 
   if (behindBy > 0) {
     fails.push(

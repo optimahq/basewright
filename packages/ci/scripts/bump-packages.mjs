@@ -1,4 +1,5 @@
-// The file changes of a release of several packages (actions/release/release.sh):
+// The file changes of a release of several packages (actions/release/release.sh),
+// and the check of the ranges between them (actions/pr-checks):
 // each released package's version and, where one depends on another that is
 // released with it, its range raised to the new version: it may use something
 // that only exists there. The root lockfile follows, edited in place, so a
@@ -23,6 +24,47 @@ export function raiseRange(range, version) {
   if (range === '*' || range.includes(':')) return range
   const simple = /^([~^]?)\d+(\.\d+){0,2}(-[\w.-]+)?$/.exec(range)
   return simple && `${simple[1]}${version}`
+}
+
+// Whether RANGE still accepts VERSION, a later one than it was written for. As
+// npm reads it, ^0.1.0 does not accept 0.2.0. null for a range this cannot read.
+export function acceptsRange(range, version) {
+  const raised = raiseRange(range, version)
+  if (raised === null || raised === range) return raised && true
+  const from = range.replace(/^[~^]/, '').split('.')
+  const to = version.split('.')
+  const fixed = { '^': from.findIndex(part => part !== '0') + 1 || from.length, '~': 2 }
+  return from.slice(0, fixed[range[0]] ?? 3).every((part, index) => part === to[index])
+}
+
+// What would leave a package with a dependency it refuses, as messages for the
+// release PR: PLAN's releases (releasePlan()) against every package of the repo
+// (PACKAGES, readPackages()) in the checkout at CWD.
+export function rangeProblems(plan, packages, cwd = process.cwd()) {
+  const manifestOf = ({ path }) => readJson(join(cwd, path, 'package.json')).json
+  const released = new Map(plan.map(entry => [manifestOf(entry).name, entry]))
+  return packages.flatMap(pkg => {
+    const manifest = manifestOf(pkg)
+    const isReleased = released.has(manifest.name)
+    return FIELDS.flatMap(field =>
+      Object.entries(manifest[field] ?? {}).flatMap(([name, range]) => {
+        const dependency = released.get(name)
+        if (!dependency) return []
+        const accepts = acceptsRange(range, dependency.version)
+        if (accepts === null) {
+          if (!SHIPPED.includes(field)) return []
+          return `\`${pkg.path}/package.json\` needs \`${name}\` at \`${range}\`, which a release cannot read: write it as \`^X.Y.Z\` or \`~X.Y.Z\`.`
+        }
+        // Released together, its range is raised (bumpPackages()).
+        if (accepts || isReleased) return []
+        return (
+          `\`${dependency.name}\` goes to v${dependency.version}, but \`${pkg.name}\` accepts only ` +
+          `\`${range}\` and is not in this release. Merge a change to \`${pkg.path}\` that works ` +
+          'with it: both are then released together, and the range is raised.'
+        )
+      }),
+    )
+  })
 }
 
 function readJson(file) {

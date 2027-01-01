@@ -1,7 +1,8 @@
 // A release of several packages, end to end: release.sh and publish.sh
 // (actions/release) on a bare "origin" and a fresh clone that plays the runner,
 // with a stub gh; the version and range changes (scripts/bump-packages.mjs);
-// and what deploy.yml runs (scripts/publish-npm.sh) with a stub npm.
+// the checks of a PR (actions/pr-checks/dangerfile.mjs); and actions/publish-npm
+// with a stub npm.
 
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -9,8 +10,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { bumpPackages, raiseRange } from '../scripts/bump-packages.mjs'
-import { PACKAGES_FILE } from '../scripts/release-plan.mjs'
+import { acceptsRange, bumpPackages, raiseRange, rangeProblems } from '../scripts/bump-packages.mjs'
+import { PACKAGES_FILE, readPackages } from '../scripts/release-plan.mjs'
 import { releasesOf } from '../scripts/release-title.mjs'
 import { REPO_ROOT, ROOT, gitRepo, isolatedEnv, tempDir, writeFile } from './helpers.mjs'
 
@@ -60,7 +61,7 @@ function releasePr(t, { title = BOTH, commits = [['feat: route', 'contract', 'cl
     git('commit', '--quiet', '-m', message)
   })
   git('push', '--quiet', 'origin', 'dev')
-  return { env, origin, git, title, head: git('rev-parse', 'HEAD').trim() }
+  return { env, origin, dir, git, title, head: git('rev-parse', 'HEAD').trim() }
 }
 
 const originGit = (ctx, ...args) =>
@@ -227,6 +228,119 @@ test('ranges: raised with their operator; `*` and links stay; others are refused
   assert.equal(git('status', '--porcelain'), '', 'nothing was written')
 })
 
+test('acceptsRange: as npm reads a range', () => {
+  for (const [range, version, expected] of [
+    ['^1.0.0', '1.9.0', true],
+    ['^1.0.0', '2.0.0', false],
+    ['^1', '2.0.0', false],
+    ['^0.1.0', '0.1.9', true],
+    ['^0.1.0', '0.2.0', false],
+    ['^0.0.3', '0.0.4', false],
+    ['~1.2.0', '1.2.5', true],
+    ['~1.2.0', '1.3.0', false],
+    ['1.0.0', '1.0.1', false],
+    ['*', '9.0.0', true],
+    ['workspace:^', '9.0.0', true],
+    ['>=1 <3', '2.0.0', null],
+  ]) {
+    assert.equal(acceptsRange(range, version), expected, `${range} ${version}`)
+  }
+})
+
+test('rangeProblems: a released package another one refuses, unless that is released too', t => {
+  const problems = (range, version, { withClient = false } = {}) => {
+    const client = { ...clientManifest, peerDependencies: { '@x/contract': range } }
+    const { dir } = gitRepo(t, isolatedEnv(t), {
+      ...FILES,
+      'packages/client/package.json': json(client),
+    })
+    const [contract, other] = readPackages(dir)
+    const plan = [{ ...contract, version }, ...(withClient ? [{ ...other, version: '1.0.0' }] : [])]
+    return rangeProblems(plan, [contract, other], dir)
+  }
+  assert.deepEqual(problems('^1.0.0', '1.1.0'), [])
+  const [refused] = problems('^1.0.0', '2.0.0')
+  assert.match(refused, /`contract` goes to v2\.0\.0, but `client` accepts only `\^1\.0\.0`/)
+  assert.deepEqual(problems('^1.0.0', '2.0.0', { withClient: true }), [])
+  assert.match(problems('>=1 <3', '1.1.0', { withClient: true })[0], /which a release cannot read/)
+})
+
+// ---- the PR checks -----------------------------------------------------------
+// dangerfile.mjs as Danger runs it, its globals stubbed, on CTX's PR: what it
+// reports.
+function danger(ctx, kind, { title, head, labels }) {
+  const pr = {
+    title,
+    body: 'Text.',
+    head: { ref: head },
+    base: { ref: kind === 'release' ? 'main' : 'dev', repo: { name: 'r', owner: { login: 'o' } } },
+    author_association: 'OWNER',
+    assignees: [{ login: 'me' }],
+    labels: labels.map(name => ({ name })),
+    number: 1,
+  }
+  const script = `
+    const out = { fail: [], warn: [], message: [] }
+    for (const kind of Object.keys(out)) globalThis[kind] = text => out[kind].push(text)
+    globalThis.danger = { github: { pr: ${JSON.stringify(pr)} }, git: { commits: [] } }
+    const { default: run } = await import(${JSON.stringify(join(ROOT, 'actions/pr-checks/dangerfile.mjs'))})
+    await run()
+    console.log(JSON.stringify(out))`
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: ctx.dir,
+    encoding: 'utf8',
+    env: {
+      ...ctx.env,
+      PR_KIND: kind,
+      AUTO_BASE_BRANCH: 'dev',
+      AUTO_RELEASE_BRANCH: 'main',
+      BASE_REF: pr.base.ref,
+      HEAD_SHA: ctx.git('rev-parse', 'HEAD').trim(),
+      RELEASE_TITLE: title,
+    },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  return JSON.parse(result.stdout)
+}
+
+test('the work PR check says what the PR releases, from the files it changes', t => {
+  const ctx = releasePr(t)
+  ctx.git('switch', '--quiet', '-c', 'feat/hook')
+  const pr = { title: 'feat: hook', head: 'feat/hook', labels: ['feat'] }
+  writeFile(ctx.dir, 'README.md', 'docs\n')
+  ctx.git('commit', '--quiet', '-am', 'feat: docs')
+  assert.match(danger(ctx, 'work', pr).message[0], /releases nothing/)
+
+  ctx.git('mv', 'packages/client/index.ts', 'packages/client/hook.ts')
+  ctx.git('commit', '--quiet', '-m', 'feat: hook')
+  const moved = danger(ctx, 'work', pr)
+  assert.deepEqual(moved.fail, [])
+  assert.match(moved.message[0], /include `client`: this PR asks for a minor version/)
+
+  // Out of one package and into another: both change.
+  ctx.git('mv', 'packages/client/hook.ts', 'packages/contract/hook.ts')
+  ctx.git('commit', '--quiet', '-m', 'feat: move')
+  assert.match(danger(ctx, 'work', pr).message[0], /include `contract` and `client`/)
+
+  writeFile(ctx.dir, PACKAGES_FILE, '[]')
+  assert.match(danger(ctx, 'work', pr).fail[0], /at least one package/)
+})
+
+test('the release PR check fails for a contract major without the client', t => {
+  const title = 'feat!: release contract v2.0.0'
+  const ctx = releasePr(t, { title, commits: [['feat!: shape', 'contract']] })
+  const pr = { title, head: 'dev', labels: ['release'] }
+  const alone = danger(ctx, 'release', pr)
+  assert.equal(alone.fail.length, 1)
+  assert.match(alone.fail[0], /`contract` goes to v2\.0\.0, but `client` accepts only/)
+
+  writeFile(ctx.dir, 'packages/client/index.ts', 'new\n')
+  ctx.git('add', '-A')
+  ctx.git('commit', '--quiet', '-m', 'fix: new shape')
+  const both = 'feat!: release contract v2.0.0, client v0.3.1'
+  assert.deepEqual(danger(ctx, 'release', { ...pr, title: both }).fail, [])
+})
+
 test('publish: one GitHub Release per package with its own changelog, edited on a re-run', t => {
   const ctx = releasePr(t, {
     title: BOTH,
@@ -288,7 +402,7 @@ echo "$1 $2 $3" >> "${log}"
 `,
     { mode: 0o755 },
   )
-  const result = spawnSync('bash', [join(ROOT, 'scripts', 'publish-npm.sh')], {
+  const result = spawnSync('bash', [join(ROOT, 'actions', 'publish-npm', 'publish-npm.sh')], {
     cwd: dir,
     encoding: 'utf8',
     env: { ...env, PATH: `${bin}:${process.env.PATH}`, PACKAGES: '', TAG: '', ...inputs },
@@ -311,10 +425,14 @@ const released = (...versions) =>
   )
 const PACKAGES = released('1.0.0', '0.3.0')
 
-test('deploy.yml runs it with both of its inputs', () => {
+test('deploy.yml passes it both of its inputs, and it passes them on', () => {
   const workflow = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8')
-  assert.match(workflow, /PACKAGES: \$\{\{ inputs\.packages \}\}\n +TAG: \$\{\{ inputs\.tag \}\}/)
-  assert.match(workflow, /run: bash packages\/ci\/scripts\/publish-npm\.sh\n/)
+  const step = workflow.split('uses: ./packages/ci/actions/publish-npm\n')[1]
+  const action = readFileSync(join(ROOT, 'actions', 'publish-npm', 'action.yml'), 'utf8')
+  for (const input of ['packages', 'tag']) {
+    assert.ok(step.includes(`${input}: \${{ inputs.${input} }}`), input)
+    assert.ok(action.includes(`${input.toUpperCase()}: \${{ inputs.${input} }}`), input)
+  }
 })
 
 test('deploy: installs and builds once, then publishes in order', t => {
@@ -322,7 +440,7 @@ test('deploy: installs and builds once, then publishes in order', t => {
   assert.equal(status, 0, log)
   assert.deepEqual(calls, [
     'ci --ignore-scripts --no-audit',
-    'run build ',
+    'run build --if-present',
     'publish --workspace packages/contract',
     'publish --workspace packages/client',
   ])
