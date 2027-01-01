@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Response } from 'express'
-import { Reply, errorBody, successBody, type HttpError } from '../../server/index.js'
+import { Reply, errorBody, successBody, type HttpError } from '../../generic/server/index.js'
 
 const REQUEST_ID_HEADER = 'x-request-id'
 

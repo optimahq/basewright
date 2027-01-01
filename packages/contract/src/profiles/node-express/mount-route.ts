@@ -1,6 +1,10 @@
 import type { IRouter, Request, RequestHandler, Response } from 'express'
-import type { ApiRoute, HttpMethod } from '../../http/index.js'
-import { checkRequest, type CheckedRequest, type RequestSchemas } from '../../server/index.js'
+import type { ApiRoute, HttpMethod } from '../../generic/shared/index.js'
+import {
+  checkRequest,
+  type CheckedRequest,
+  type RequestSchemas,
+} from '../../generic/server/index.js'
 import { sendResult } from './send.js'
 
 /** The checked parts of the request. An unchecked one is only in `req`. */

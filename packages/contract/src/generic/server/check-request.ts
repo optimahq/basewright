@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CORE_ERROR_CODES, type PathParams } from '../http/index.js'
+import { CORE_ERROR_CODES, type PathParams } from '../shared/index.js'
 import { HttpError } from './http-error.js'
 
 const SOURCES = ['params', 'query', 'body'] as const
