@@ -56,7 +56,7 @@ runs:
       run: |
         CI_ROOT="$(cd "$GITHUB_ACTION_PATH/../.." && pwd)"
         echo "CI_ROOT=$CI_ROOT" >> "$GITHUB_ENV"
-        npm ci --ignore-scripts --no-audit --no-fund --prefix "$CI_ROOT"
+        npm ci --ignore-scripts --no-audit --no-fund --prefix "$CI_ROOT/../.." --workspace @basewright/ci
         node "$CI_ROOT/scripts/shared-vars.mjs"
 
     - name: Wait for Auto PR

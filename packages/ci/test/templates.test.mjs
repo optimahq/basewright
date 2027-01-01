@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { SHIP_LABEL } from '../actions/pr-checks/release-pr/rules.mjs'
-import { ROOT } from './helpers.mjs'
+import { REPO_ROOT, ROOT } from './helpers.mjs'
 
 const TEMPLATE_WORKFLOWS = join(ROOT, 'templates', '.github', 'workflows')
 const templates = readdirSync(TEMPLATE_WORKFLOWS).filter(file => file.endsWith('.yml'))
@@ -98,4 +98,15 @@ test('release.yml ships on the label the release PR rules name, which auto-pr cr
   assert.match(text, /types: \[labeled, closed\]/)
   const syncMetadata = readFileSync(join(ROOT, 'actions', 'auto-pr', 'sync-metadata.sh'), 'utf8')
   assert.ok(syncMetadata.includes(`gh label create ${SHIP_LABEL} `))
+})
+
+test('the actions install this package from the repo root, which has the only lockfile', () => {
+  const { name } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  assert.ok(existsSync(join(REPO_ROOT, 'package-lock.json')))
+  for (const action of ['auto-pr', 'pr-checks', 'release']) {
+    const text = readFileSync(join(ROOT, 'actions', action, 'action.yml'), 'utf8')
+    const installs = text.match(/npm ci .*/g) ?? []
+    assert.equal(installs.length, 1, action)
+    assert.ok(installs[0].endsWith(`--prefix "$CI_ROOT/../.." --workspace ${name}`), action)
+  }
 })

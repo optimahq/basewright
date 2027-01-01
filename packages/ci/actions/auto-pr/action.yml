@@ -8,7 +8,7 @@
 #   1. Load variables   CI_ROOT (this repo's copy) for the later steps; the
 #                       caller's AUTO_* vars, then config/actions.env, then the
 #                       branch defaults (scripts/shared-vars.mjs); the PR kind.
-#   2. Install git-cliff release PR only: the root package (git-cliff).
+#   2. Install git-cliff release PR only: this package (git-cliff).
 #   3. Find or open PR  the branch's open PR, or a new one.
 #                       Work PR (work-pr.sh): title = the branch name in the
 #                       Conventional shape, "<type>[!]: <description>" (`!`
@@ -73,7 +73,7 @@ runs:
     - name: Install git-cliff
       if: ${{ steps.vars.outputs.kind == 'release' }}
       shell: bash
-      run: npm ci --ignore-scripts --no-audit --no-fund --prefix "$CI_ROOT"
+      run: npm ci --ignore-scripts --no-audit --no-fund --prefix "$CI_ROOT/../.." --workspace @basewright/ci
 
     - name: Find or open PR
       id: pr

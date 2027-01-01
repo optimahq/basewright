@@ -15,7 +15,7 @@
 #
 # Env: GH_TOKEN (opens the PR), EDIT_TOKEN (edits it, starting no workflow),
 # GH_REPO, DESCRIBE (true when the Describe step runs), plus the runner's
-# GITHUB_* and RUNNER_TEMP. Needs the root package installed (git-cliff).
+# GITHUB_* and RUNNER_TEMP. Needs this package installed (git-cliff).
 set -euo pipefail
 
 ci_root="$(dirname "${BASH_SOURCE[0]}")/../.."
