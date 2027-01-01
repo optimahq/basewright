@@ -9,13 +9,14 @@ built on this one.
 npm install @basewright/contract zod
 ```
 
-`zod` is a peer dependency, so an app has one copy of it. Nothing else is
-imported: the same code runs in Node, browsers and React Native.
+`zod` is a peer dependency, so an app has one copy of it. `/http` and `/common`
+import nothing else: the same code runs in Node, browsers and React Native.
 
-| Entry point                   | What it holds                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| `@basewright/contract/http`   | the success and error responses, `CORE_ERROR_CODES`, validation details, `defineRoute` |
-| `@basewright/contract/common` | pagination, search and sort in a query string, ids, non-empty strings, JSON, limits    |
+| Entry point                         | What it holds                                                                          |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `@basewright/contract/http`         | the success and error responses, `CORE_ERROR_CODES`, validation details, `defineRoute` |
+| `@basewright/contract/common`       | pagination, search and sort in a query string, ids, non-empty strings, JSON, limits    |
+| `@basewright/contract/node-express` | for the API only: serves the endpoints with Express 5                                  |
 
 ## Endpoints
 
@@ -80,6 +81,78 @@ export const getProjectsQuerySchema = paginationQuerySchema.extend({
 ```
 
 `page` starts at 1. `size` is 50 unless the request says otherwise, and at most 100.
+
+## Serving them with Express
+
+Only the API imports `@basewright/contract/node-express`. It needs Express 5:
+
+```sh
+npm install express
+npm install --save-dev @types/express
+```
+
+```ts
+import {
+  errorHandler,
+  HttpError,
+  mountRoute,
+  notFoundHandler,
+  reply,
+} from '@basewright/contract/node-express'
+
+const router = Router()
+
+mountRoute(
+  router,
+  PROJECT_ROUTES.get,
+  { params: projectParamsSchema },
+  requireUser,
+  async ({ params }) => {
+    const project = await projects.find(params.projectId)
+    if (!project)
+      throw new HttpError({ status: 404, code: 'NOT_FOUND', message: 'Project not found' })
+    return project
+  },
+)
+
+mountRoute(
+  router,
+  PROJECT_ROUTES.create,
+  { body: createProjectBodySchema },
+  requireUser,
+  async ({ body, req }) =>
+    reply(await projects.create(body, req.user), { status: 201, message: 'Project created' }),
+)
+
+app.use(express.json())
+app.use('/api', router)
+app.use(notFoundHandler())
+app.use(
+  errorHandler({
+    mapError: error =>
+      error instanceof RowMissing ? new HttpError({ status: 404, code: 'NOT_FOUND' }) : undefined,
+    report: (error, { requestId }) => logger.error({ err: error, requestId }),
+  }),
+)
+```
+
+- **`mountRoute`** runs the middleware first, then checks `params`, `query` and
+  `body` with the schemas it is given. A request that fails is a 400 with
+  `VALIDATION_ERROR`. The handler gets the checked values, `req` and `res`.
+- **A route's path is complete**, so mount every router at the API's prefix. Pass
+  middleware such as sign-in to each `mountRoute`: `router.use(…)` would run it
+  for the routes of other routers too.
+- **What the handler returns** is the response's `data`. Return `reply(data, …)`
+  to add a `status`, a `message` or `pagination: { page, size, total }`, and
+  nothing for a 204. For a file or a stream, answer with `res`.
+- **`HttpError`** is sent as it is. `mapError` turns the project's own errors into
+  one. Broken JSON, a body that is too large and a bad path are 4xx by themselves.
+- **Any other error** goes to `report`, and the client gets a 500 that says
+  nothing about it.
+- **The request's id** in `meta` is the `x-request-id` header that the project's
+  middleware set on the response, or a new one.
+
+Sign-in, CORS, rate limits and logging stay the project's own.
 
 ## License
 

@@ -22,4 +22,21 @@ export default [
       ],
     },
   },
+  {
+    // Every profile runs this code, so it names no framework.
+    files: ['src/server/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!zod$|node:|\\.{1,2}/)|/profiles/',
+              message: 'The server part imports only zod, Node and its own files, and no profile.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]

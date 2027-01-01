@@ -29,6 +29,14 @@
       "types": "./dist/eslint/node.d.ts",
       "default": "./dist/eslint/node.js"
     },
+    "./eslint/api": {
+      "types": "./dist/eslint/api.d.ts",
+      "default": "./dist/eslint/api.js"
+    },
+    "./eslint/node-express": {
+      "types": "./dist/eslint/node-express.d.ts",
+      "default": "./dist/eslint/node-express.js"
+    },
     "./eslint/markdown": {
       "types": "./dist/eslint/markdown.d.ts",
       "default": "./dist/eslint/markdown.js"
@@ -56,6 +64,7 @@
   "dependencies": {
     "@eslint/js": "10.0.1",
     "@eslint/markdown": "8.0.3",
+    "@typescript-eslint/utils": "^8.79.0",
     "eslint-config-prettier": "10.2.0",
     "globals": "17.15.1",
     "typescript-eslint": "^8.73.0"

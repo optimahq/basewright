@@ -13,15 +13,17 @@ npm install --save-dev --save-exact @basewright/config eslint prettier typescrip
 its own versions. The ESLint plugins are this package's own dependencies, so a
 repo does not list them.
 
-| Entry point                             | What it is                                                       |
-| --------------------------------------- | ---------------------------------------------------------------- |
-| `@basewright/config/prettier`           | the Prettier options                                             |
-| `@basewright/config/eslint/base`        | JS + typescript-eslint recommended, Prettier-compatible, ignores |
-| `@basewright/config/eslint/node`        | `base` + Node.js globals                                         |
-| `@basewright/config/eslint/markdown`    | opt-in: recommended Markdown rules under GFM                     |
-| `@basewright/config/tsconfig/base.json` | strict compiler options, no target or module                     |
-| `@basewright/config/tsconfig/node.json` | `base.json` + ES2025 / NodeNext / `@types/node`                  |
-| `basewright-config verify` (bin)        | checks a repo extends all of the above instead of copying it     |
+| Entry point                              | What it is                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| `@basewright/config/prettier`            | the Prettier options                                             |
+| `@basewright/config/eslint/base`         | JS + typescript-eslint recommended, Prettier-compatible, ignores |
+| `@basewright/config/eslint/node`         | `base` + Node.js globals                                         |
+| `@basewright/config/eslint/api`          | `node` + the API architecture rules that hold for any framework  |
+| `@basewright/config/eslint/node-express` | `api` + the rules of the `node-express` profile                  |
+| `@basewright/config/eslint/markdown`     | opt-in: recommended Markdown rules under GFM                     |
+| `@basewright/config/tsconfig/base.json`  | strict compiler options, no target or module                     |
+| `@basewright/config/tsconfig/node.json`  | `base.json` + ES2025 / NodeNext / `@types/node`                  |
+| `basewright-config verify` (bin)         | checks a repo extends all of the above instead of copying it     |
 
 ## Prettier
 
@@ -56,6 +58,31 @@ export default [
   { files: ['src/**/*.ts'], rules: { 'no-console': 'error' } },
 ]
 ```
+
+### An API
+
+An API that follows the architecture document uses the preset of its profile.
+It includes `api`, which includes `node`:
+
+```js
+import nodeExpress from '@basewright/config/eslint/node-express'
+
+export default [...nodeExpress]
+```
+
+It checks `src/`: file names, which file may import which, loops, `process.env`,
+logs, and so on. In `test/` it checks only the words in file names. A message
+starts with the id of the rule it enforces, such as
+`LAYER-4: only repository/ queries the database.`
+
+- **Types are needed**, so a `tsconfig.json` must include every file in `src/`.
+- **Imports** are followed when they are relative or start with `@/` (`src/`).
+  Another alias is not seen, and neither are the rules it breaks.
+- **Without `--cache`.** A loop depends on other files, and the cache looks only
+  at the file itself.
+- **Some rules go by name**: the database is `db` or `tx`, the logger `log` or
+  `logger`, the router `router`, and the request and response `req` and `res`.
+  The document asks for those names.
 
 ## TypeScript
 
