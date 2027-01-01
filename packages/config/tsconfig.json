@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "@ebalzan/config/tsconfig/node.json",
+  "extends": "@basewright/config/tsconfig/node.json",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,

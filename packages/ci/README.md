@@ -1,12 +1,12 @@
-# @ebalzan/ci
+# @basewright/ci
 
 One set of CI/CD rules for all your GitHub repos:
 
 - **Composite GitHub Actions**: they open work and release PRs with AI descriptions, check every PR, and cut semver releases from Conventional Commits.
-- **A CLI** (`ebalzan-ci`): it onboards a repo and keeps its Actions variables, secrets, settings and branch rulesets in sync.
+- **A CLI** (`basewright-ci`): it onboards a repo and keeps its Actions variables, secrets, settings and branch rulesets in sync.
 - **A commitlint `commit-msg` hook** and a **Renovate preset** for the shared tooling.
 
-Repos call the actions pinned to a major tag (`ebalzan/ci/actions/<name>@v2`), so fixes reach every repo with each release, with nothing to copy around.
+Repos call the actions pinned to a major tag (`optimahq/basewright/packages/ci/actions/<name>@ci-v3`), so fixes reach every repo with each release, with nothing to copy around.
 
 ## The git flow
 
@@ -120,7 +120,7 @@ When the release PR's check passes, **add the `ship` label**. The **Release** wo
 1. **Verify.** `dev` is still the PR's head, `main` fast-forwards to it, there's no merge commit, and the PR check passed. If the check is still running, it waits. Adding the label doesn't run the check again: PR Checks skips that one event, and Release reads the result the commit already has. Removing the label still runs it. To hold the release on the repo's own jobs too, list them in `release.yml`, one job name per line (the list replaces the default, so keep the PR check in it):
    ```yaml
    - id: release
-     uses: ebalzan/ci/actions/release@v2
+     uses: optimahq/basewright/packages/ci/actions/release@ci-v3
      with:
        check-name: |
          pr-check / Release PR
@@ -149,7 +149,7 @@ A `!` after the type (`feat!: …`), or a `BREAKING CHANGE:` footer, makes any t
 
 ## Branch protection
 
-`ebalzan-ci sync` applies these rulesets ([`config/rulesets/`](config/rulesets)) and repository settings ([`config/repo-settings.json`](config/repo-settings.json)):
+`basewright-ci sync` applies these rulesets ([`config/rulesets/`](config/rulesets)) and repository settings ([`config/repo-settings.json`](config/repo-settings.json)):
 
 | Ruleset                            | Default  | Effect                                                                                     |
 | ---------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
@@ -173,7 +173,7 @@ Requirements:
 ### 1. Shared secrets (once)
 
 ```sh
-cp config/secrets.env.example config/secrets.env   # in a checkout of this repo, or ~/.config/ebalzan-ci/
+cp config/secrets.env.example config/secrets.env   # in packages/ci of a checkout of this repo, or ~/.config/basewright-ci/
 ```
 
 | Secret              | Used for                                                                                                                     |
@@ -186,18 +186,18 @@ cp config/secrets.env.example config/secrets.env   # in a checkout of this repo,
 In the repo's checkout:
 
 ```sh
-npx @ebalzan/ci onboard
+npx @basewright/ci onboard
 ```
 
 `onboard` does the following:
 
-1. Creates the branch `ci/onboard-ebalzan-ci` from `dev`.
+1. Creates the branch `ci/onboard-basewright-ci` from `dev`.
 2. Writes the workflows (`auto-pr.yml`, `pr-checks.yml`, `release.yml`, and a starter `deploy.yml`), plus `.github/actions.env` and `renovate.json`.
-3. For a Node repo, adds the husky `commit-msg` hook, the `@ebalzan/ci` and `husky` devDependencies, and the shared Prettier and ESLint config.
+3. For a Node repo, adds the husky `commit-msg` hook, the `@basewright/ci` and `husky` devDependencies, and the shared Prettier and ESLint config.
 4. Gitignores the secrets files and commits everything.
 5. Creates `dev` if it's missing, runs `sync`, and pushes.
 
-Auto PR then opens the onboarding PR into `dev`. Squash-merge it. Run `npx @ebalzan/ci onboard --help` for the options (`--ref`, `--runs-on`, `--force FILE`, `--no-npm`, `--no-push`, `--dry-run`, …).
+Auto PR then opens the onboarding PR into `dev`. Squash-merge it. Run `npx @basewright/ci onboard --help` for the options (`--ref`, `--runs-on`, `--force FILE`, `--no-npm`, `--no-push`, `--dry-run`, …).
 
 Then:
 
@@ -207,8 +207,8 @@ Then:
 ### 3. Keep it in sync
 
 ```sh
-npx @ebalzan/ci sync --dry-run   # see the plan
-npx @ebalzan/ci sync
+npx @basewright/ci sync --dry-run   # see the plan
+npx @basewright/ci sync
 ```
 
 Each setting comes from two layers, and the repo's own value wins:
@@ -241,27 +241,27 @@ Repo variables (`.github/actions.env`) or the shared `config/actions.env`:
 
 ## What's inside
 
-| Path                                | What                                                                              |
-| ----------------------------------- | --------------------------------------------------------------------------------- |
-| `actions/auto-pr`                   | opens or updates the work PR of a branch, or the release PR of `dev`              |
-| `actions/pr-checks`                 | commitlint on the title and commits, then Danger rules for the PR's kind          |
-| `actions/release`                   | verifies, fast-forwards, tags and publishes the release on the `ship` label       |
-| `actions/setup`                     | `actions/checkout` + `actions/setup-node`, every input of both settable           |
-| `bin/`, `lib/`                      | the `ebalzan-ci` CLI: `onboard`, `sync`, `commit-msg`                             |
-| `templates/`                        | the files `onboard` writes into a repo                                            |
-| `config/`                           | types, shared variables, repo settings, rulesets, the git-cliff config            |
-| `renovate/tooling.json`             | Renovate preset for the shared tooling (`github>ebalzan/ci//renovate/tooling#v2`) |
-| `commitlint.config.mjs`, `scripts/` | the commit rules, the release title and the changelog                             |
+| Path                                | What                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `actions/auto-pr`                   | opens or updates the work PR of a branch, or the release PR of `dev`                                      |
+| `actions/pr-checks`                 | commitlint on the title and commits, then Danger rules for the PR's kind                                  |
+| `actions/release`                   | verifies, fast-forwards, tags and publishes the release on the `ship` label                               |
+| `actions/setup`                     | `actions/checkout` + `actions/setup-node`, every input of both settable                                   |
+| `bin/`, `lib/`                      | the `basewright-ci` CLI: `onboard`, `sync`, `commit-msg`                                                  |
+| `templates/`                        | the files `onboard` writes into a repo                                                                    |
+| `config/`                           | types, shared variables, repo settings, rulesets, the git-cliff config                                    |
+| `renovate/tooling.json`             | Renovate preset for the shared tooling (`github>optimahq/basewright//packages/ci/renovate/tooling#ci-v3`) |
+| `commitlint.config.mjs`, `scripts/` | the commit rules, the release title and the changelog                                                     |
 
 ## Setup action
 
-`actions/setup` runs `actions/checkout`, then `actions/setup-node`. It doesn't depend on the rest of this repo, so any job in any repo can start with it, a validation job included:
+`actions/setup` runs `actions/checkout`, then `actions/setup-node`. It doesn't depend on the rest of this package, so any job in any repo can start with it, a validation job included:
 
 ```yaml
 validate:
   runs-on: ubuntu-latest
   steps:
-    - uses: ebalzan/ci/actions/setup@v2
+    - uses: optimahq/basewright/packages/ci/actions/setup@ci-v3
       with:
         node-cache: npm
     - run: npm ci
@@ -291,7 +291,7 @@ The outputs are prefixed the same way (`checkout-commit`, `node-cache-hit`, …)
 
 ## Upgrading from v1
 
-In v1, the release PR was merged with a merge commit. In v2 it ships with the `ship` label (a fast-forward). Repos pinned to `@v1` keep working until they move. Per repo, **between two releases**:
+In v1, the release PR was merged with a merge commit. In v2 it ships with the `ship` label (a fast-forward). Repos pinned to `@v1` keep working until they move. Both versions were published from the old repo, as `@ebalzan/ci`. Per repo, **between two releases**:
 
 1. If `git rev-list --merges origin/main..origin/dev` prints anything (an unreleased `Merge branch 'main' into dev`), rebase it away once, before syncing:
    `git switch dev && git rebase origin/main && git push --force-with-lease`.
@@ -316,10 +316,13 @@ Adding `ship` to the release PR doesn't need to re-run PR Checks. `actions/relea
 
 Repos that don't change keep working, and keep re-running their checks on `ship`.
 
-## Developing this repo
+## Developing this package
+
+Install at the repo root, which holds the only lockfile, then work in `packages/ci`:
 
 ```sh
-npm ci
+npm ci                 # at the root; also builds @basewright/config, which lints this package
+cd packages/ci
 npm run check          # bash -n / node --check on every script
 npm run lint           # ESLint, zero warnings
 npm run lint:ci        # shellcheck on the shell scripts, actionlint on the workflows (install both first)
@@ -327,13 +330,13 @@ npm run format:check   # Prettier
 npm test               # node:test, on throwaway git repos with a stubbed gh
 ```
 
-The same flow applies here, with the same four workflows in [`.github/workflows`](.github/workflows): Auto PR, PR Checks, Release and Deploy. They aren't onboarded copies (`onboard` refuses this repo). They run the actions by local path (`./actions/<name>`) from the commit under test, not from `ebalzan/ci/actions/…@v2`, so a PR that changes a check is held to the changed check. That includes `./actions/setup`: a local action has to be on disk before it runs, so each job starts with a sparse checkout of `actions/setup` alone, and setup then checks out the repo and sets up Node.
+The same flow applies here, with the same four workflows in [`.github/workflows`](../../.github/workflows) at the repo root, for every package: Auto PR, PR Checks, Release and Deploy. They aren't onboarded copies (`onboard` refuses this repo). They run the actions by local path (`./packages/ci/actions/<name>`) from the commit under test, not from a released tag, so a PR that changes a check is held to the changed check. That includes `actions/setup`: a local action has to be on disk before it runs, so each job starts with a sparse checkout of `packages/ci/actions/setup` alone, and setup then checks out the repo and sets up Node.
 
-- **PR Checks** adds a `Validate` job: `npm run check`, `lint`, `lint:ci`, `format:check` and `test`. Release waits for it too, so a red test holds the release.
-- **`dev` changes only through a PR**, admins included: [`.github/rulesets/require-pull-request.json`](.github/rulesets/require-pull-request.json) turns `ci: require pull request` on, requires `Validate` too, and lets only GitHub Actions bypass it.
+- **PR Checks** adds a `Validate` job: `npm run build`, `check`, `lint`, `lint:ci`, `format:check`, `typecheck` and `test`, for every package. Release waits for it too, so a red test holds the release.
+- **`dev` changes only through a PR**, admins included: [`.github/rulesets/require-pull-request.json`](../../.github/rulesets/require-pull-request.json) turns `ci: require pull request` on, requires `Validate` too, and lets only GitHub Actions bypass it.
 - **Release** (the `ship` label) moves `vX.Y.Z` and the major tag `vX`, which is how every onboarded repo gets the release.
-- **Third-party actions** are pinned to a commit SHA, with the version in a comment. [`renovate.json`](renovate.json) updates them, `danger`, `git-cliff`, `@commitlint/cli` and the Claude Code version, on top of the shared preset.
-- **Deploy** publishes the tag to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (no token). Set it up once on npmjs.com for `ebalzan/ci`, workflow `release.yml` (and `deploy.yml` for runs by hand), environment `npm`. A version npm already has is skipped.
+- **Third-party actions** are pinned to a commit SHA, with the version in a comment. [`renovate.json`](../../renovate.json) updates them, `danger`, `git-cliff`, `@commitlint/cli` and the Claude Code version, on top of the shared preset.
+- **Deploy** publishes the package that a `<package>-vX.Y.Z` tag names to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (no token). Set it up once per package on npmjs.com for `optimahq/basewright`, workflow `release.yml` (and `deploy.yml` for runs by hand), environment `npm`. A version npm already has is skipped.
 
 `test/self-workflows.test.mjs` keeps them in step with the templates: the same files and job names, local actions only.
 

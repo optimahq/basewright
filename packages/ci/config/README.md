@@ -1,15 +1,15 @@
 # config/
 
-The shared layer of every managed repo. For each file a repo can add or override keys in its own `.github/` copy, and the repo's value wins (`ebalzan-ci sync --help` has the table). JSON files deep-merge; top-level keys starting with `$` are comments and are never sent to GitHub.
+The shared layer of every managed repo. For each file a repo can add or override keys in its own `.github/` copy, and the repo's value wins (`basewright-ci sync --help` has the table). JSON files deep-merge; top-level keys starting with `$` are comments and are never sent to GitHub.
 
 | File                                        | What it is                                                 | Read by                                       |
 | ------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
 | [`types.json`](#typesjson)                  | the work types                                             | commitlint, release title, PR checks, auto-pr |
 | [`cliff.toml`](cliff.toml)                  | git-cliff: the next version and the release PR's changelog | release title, auto-pr, PR checks, release    |
 | [`actions.env`](actions.env)                | shared Actions variables, read at run time (never pushed)  | the actions (`scripts/shared-vars.mjs`)       |
-| [`secrets.env.example`](#secretsenvexample) | the shared secrets every repo gets                         | `ebalzan-ci sync`                             |
-| [`repo-settings.json`](#repo-settingsjson)  | repository settings                                        | `ebalzan-ci sync`                             |
-| [`rulesets/`](#rulesets)                    | branch and tag rulesets                                    | `ebalzan-ci sync`                             |
+| [`secrets.env.example`](#secretsenvexample) | the shared secrets every repo gets                         | `basewright-ci sync`                          |
+| [`repo-settings.json`](#repo-settingsjson)  | repository settings                                        | `basewright-ci sync`                          |
+| [`rulesets/`](#rulesets)                    | branch and tag rulesets                                    | `basewright-ci sync`                          |
 
 `sync` refuses unknown keys in `repo-settings.json` and in rulesets (GitHub would silently ignore them); the allowlists are in `lib/config.mjs` — extend them when GitHub adds a field.
 
@@ -25,7 +25,7 @@ Read by `commitlint.config.mjs` (hook + PR check), `scripts/release-title.mjs`, 
 
 ## secrets.env.example
 
-Copy it to `secrets.env` (gitignored) in a checkout of this repo, or to `$CI_SECRETS_DIR` / `~/.config/ebalzan-ci/`, and fill it in. The comments in the example describe each secret, so the real file can hold just the keys. When a key is added to the example, `sync` warns in its plan until some layer sets it.
+Copy it to `secrets.env` (gitignored) in a checkout of this repo, or to `$CI_SECRETS_DIR` / `~/.config/basewright-ci/`, and fill it in. The comments in the example describe each secret, so the real file can hold just the keys. When a key is added to the example, `sync` warns in its plan until some layer sets it.
 
 ## repo-settings.json
 

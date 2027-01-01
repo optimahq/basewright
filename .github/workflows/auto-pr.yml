@@ -1,12 +1,12 @@
 # =============================================================================
 # Auto PR — this repo's own, not an onboarded copy.
 #
-# The same job as templates/.github/workflows/auto-pr.yml, but it runs
-# ./actions/auto-pr from the pushed commit instead of ebalzan/ci/actions/…@v2:
+# The same job as packages/ci/templates/.github/workflows/auto-pr.yml, but it runs
+# ./packages/ci/actions/auto-pr from the pushed commit instead of optimahq/basewright/packages/ci/actions/…@ci-v3:
 # a change to the action is exercised by the push that makes it, and nothing
-# waits on a released tag. Even ./actions/setup is the local copy: a sparse
+# waits on a released tag. Even ./packages/ci/actions/setup is the local copy: a sparse
 # checkout of it comes first, then it checks out the repo and sets up Node. Keep the file name: PR Checks waits for the run
-# of auto-pr.yml (actions/pr-checks/wait-for-auto-pr.sh).
+# of auto-pr.yml (packages/ci/actions/pr-checks/wait-for-auto-pr.sh).
 # =============================================================================
 name: Auto PR
 
@@ -37,21 +37,21 @@ jobs:
       AUTO_RELEASE_BRANCH: main
       REPO_VARS_JSON: ${{ toJSON(vars) }}
     steps:
-      # ./actions/setup is a local action: its files must be on disk before it
+      # ./packages/ci/actions/setup is a local action: its files must be on disk before it
       # runs. This fetches only them, from the workflow's own commit; setup then
       # checks out the ref the job needs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: actions/setup
+          sparse-checkout: packages/ci/actions/setup
           persist-credentials: false
           show-progress: false
 
       # Full history with the tags: the release PR's version comes from them.
-      - uses: ./actions/setup
+      - uses: ./packages/ci/actions/setup
         with:
           checkout-fetch-depth: 0
 
-      - uses: ./actions/auto-pr
+      - uses: ./packages/ci/actions/auto-pr
         with:
           github-token: ${{ secrets.GH_PROJECT_TOKEN || github.token }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -14,11 +14,13 @@ import { parseEnvFile } from '../lib/config.mjs'
 import { BRANCH_DEFAULTS } from '../scripts/shared-vars.mjs'
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
+// The repo this package lives in (packages/ci): its .github, .husky and .gitignore.
+export const REPO_ROOT = dirname(dirname(ROOT))
 export const CLI = join(ROOT, 'bin', 'cli.mjs')
 // The real config/actions.env, so changing a shared value breaks no test.
 export const SHARED_VARS = parseEnvFile(readFileSync(join(ROOT, 'config', 'actions.env'), 'utf8'))
 
-export function tempDir(t, prefix = 'ebalzan-ci-test-') {
+export function tempDir(t, prefix = 'basewright-ci-test-') {
   const dir = mkdtempSync(join(tmpdir(), prefix))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   return dir
@@ -26,7 +28,7 @@ export function tempDir(t, prefix = 'ebalzan-ci-test-') {
 
 // An environment where gh has no credentials and git has an identity.
 export function isolatedEnv(t) {
-  const home = tempDir(t, 'ebalzan-ci-home-')
+  const home = tempDir(t, 'basewright-ci-home-')
   const env = {
     ...process.env,
     HOME: home,
@@ -42,7 +44,7 @@ export function isolatedEnv(t) {
     delete env[key]
   }
   // Never the operator's real config/secrets.env: an empty shared secrets dir.
-  env.CI_SECRETS_DIR = tempDir(t, 'ebalzan-ci-secrets-')
+  env.CI_SECRETS_DIR = tempDir(t, 'basewright-ci-secrets-')
   return env
 }
 

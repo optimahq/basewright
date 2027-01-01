@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { gitRepo, isolatedEnv, ROOT, runCli } from './helpers.mjs'
+import { gitRepo, isolatedEnv, REPO_ROOT, ROOT, runCli } from './helpers.mjs'
 
 const WORKFLOWS = ['auto-pr.yml', 'pr-checks.yml', 'release.yml']
 
@@ -28,17 +28,21 @@ test('--no-push renders every template and commits locally', t => {
   )
   assert.equal(result.status, 0, result.stderr + result.stdout)
 
-  assert.equal(git('branch', '--show-current').trim(), 'ci/onboard-ebalzan-ci')
+  assert.equal(git('branch', '--show-current').trim(), 'ci/onboard-basewright-ci')
   assert.match(
     git('log', '-1', '--pretty=%s'),
-    /^ci: onboard ebalzan\/ci shared workflows and rules/,
+    /^ci: onboard optimahq\/basewright shared workflows and rules/,
   )
 
   for (const name of WORKFLOWS) {
     const text = readFileSync(join(dir, '.github', 'workflows', name), 'utf8')
     assert.doesNotMatch(text, /__[A-Z_]+__/, `${name} has an unfilled placeholder`)
-    assert.match(text, /uses: ebalzan\/ci\/actions\/[a-z-]+@v9/, name)
-    assert.doesNotMatch(text, /ebalzan\/ci\/\.github\//, `${name} calls a workflow of the CI repo`)
+    assert.match(text, /uses: optimahq\/basewright\/packages\/ci\/actions\/[a-z-]+@v9/, name)
+    assert.doesNotMatch(
+      text,
+      /optimahq\/basewright\/\S*\.github\//,
+      `${name} calls a workflow of the CI repo`,
+    )
     assert.match(text, /runs-on: self-hosted/, name)
   }
   // deploy.yml is the repo's own: it calls nothing shared.
@@ -48,7 +52,7 @@ test('--no-push renders every template and commits locally', t => {
   assert.match(deploy, /runs-on: self-hosted/)
   assert.match(
     readFileSync(join(dir, 'renovate.json'), 'utf8'),
-    /github>ebalzan\/ci\/\/renovate\/tooling#v9/,
+    /github>optimahq\/basewright\/\/packages\/ci\/renovate\/tooling#v9/,
   )
   assert.ok(existsSync(join(dir, '.github', 'actions.env')))
   assert.ok(!existsSync(join(dir, '.husky', 'commit-msg')), 'no package.json → no husky hook')
@@ -63,7 +67,7 @@ test('a Node repo also gets the executable husky hook', t => {
   assert.ok(existsSync(hook))
   assert.ok(statSync(hook).mode & 0o111, 'hook is executable')
   const text = readFileSync(hook, 'utf8')
-  assert.match(text, /node_modules\/\.bin\/ebalzan-ci/)
+  assert.match(text, /node_modules\/\.bin\/basewright-ci/)
   assert.doesNotMatch(text, /CI_DIR|bin\/cli\.mjs/, 'no sibling-checkout fallback')
   assert.doesNotMatch(text, /__[A-Z_]+__/)
 })
@@ -82,7 +86,7 @@ test('existing files are kept unless --force', t => {
   assert.ok(!existsSync(join(dir, 'renovate.json')), 'own Renovate config is respected')
 
   git('switch', '--quiet', 'main')
-  git('branch', '-D', 'ci/onboard-ebalzan-ci')
+  git('branch', '-D', 'ci/onboard-basewright-ci')
   const forced = runCli(['onboard', '-C', dir, '--no-push', '--force'], { env })
   assert.equal(forced.status, 0, forced.stderr + forced.stdout)
   assert.notEqual(readFileSync(join(dir, '.github', 'workflows', 'pr-checks.yml'), 'utf8'), mine)
@@ -122,7 +126,7 @@ test('deploy.yml is never overwritten, not even with --force', t => {
   assert.equal(readFileSync(join(dir, deploy), 'utf8'), mine)
 
   git('switch', '--quiet', 'main')
-  git('branch', '-D', 'ci/onboard-ebalzan-ci')
+  git('branch', '-D', 'ci/onboard-basewright-ci')
   const named = runCli(['onboard', '-C', dir, '--no-push', '--force', deploy], { env })
   assert.equal(named.status, 1)
   assert.match(named.stderr + named.stdout, /never overwritten/)
@@ -138,7 +142,7 @@ test('refuses a dirty tree and an existing branch', t => {
   assert.match(again.stderr, /already exists/)
 
   git('switch', '--quiet', 'main')
-  git('branch', '-D', 'ci/onboard-ebalzan-ci')
+  git('branch', '-D', 'ci/onboard-basewright-ci')
   appendFileSync(join(dir, 'README.md'), 'local edit\n')
   const dirty = runCli(['onboard', '-C', dir, '--no-push'], { env })
   assert.equal(dirty.status, 1)
@@ -163,7 +167,7 @@ test('secrets files are gitignored, examples are not', t => {
 
 test("this repo's own .gitignore ends with the lines onboard adds", () => {
   const snippet = readFileSync(join(ROOT, 'templates', 'secrets.gitignore'), 'utf8')
-  assert.ok(readFileSync(join(ROOT, '.gitignore'), 'utf8').endsWith(`\n${snippet}`))
+  assert.ok(readFileSync(join(REPO_ROOT, '.gitignore'), 'utf8').endsWith(`\n${snippet}`))
 })
 
 test('the .gitignore lines are data, not a template file', t => {
@@ -182,16 +186,16 @@ test('.gitignore is left alone when it already ignores the secrets', t => {
   assert.equal(readFileSync(join(dir, '.gitignore'), 'utf8'), '.github/secrets*.env\n')
 })
 
-test('a Node repo without its own style config is wired to @ebalzan/config', t => {
+test('a Node repo without its own style config is wired to @basewright/config', t => {
   const env = isolatedEnv(t)
   const { dir } = gitRepo(t, env, { 'package.json': '{ "name": "x", "version": "1.0.0" }\n' })
   const result = runCli(['onboard', '-C', dir, '--no-push', '--no-npm'], { env })
   assert.equal(result.status, 0, result.stderr + result.stdout)
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
-  assert.equal(pkg.prettier, '@ebalzan/config/prettier')
+  assert.equal(pkg.prettier, '@basewright/config/prettier')
   assert.match(
     readFileSync(join(dir, 'eslint.config.mjs'), 'utf8'),
-    /import node from '@ebalzan\/config\/eslint\/node'/,
+    /import node from '@basewright\/config\/eslint\/node'/,
   )
 })
 
@@ -207,7 +211,7 @@ test("a repo's own style config is kept, never duplicated", t => {
   assert.equal(plan.status, 0, plan.stderr + plan.stdout)
   assert.match(plan.stdout, /skip +eslint\.config\.mjs \(repo has eslint\.config\.js/)
   assert.match(plan.stdout, /keep +\.prettierrc\.json \(own Prettier config/)
-  assert.match(plan.stdout, /tsconfig\.json does not extend @ebalzan\/config\/tsconfig/)
+  assert.match(plan.stdout, /tsconfig\.json does not extend @basewright\/config\/tsconfig/)
 
   const result = runCli(['onboard', '-C', dir, '--no-push', '--no-npm'], { env })
   assert.equal(result.status, 0, result.stderr + result.stdout)
@@ -233,12 +237,12 @@ test('--no-config and non-Node repos get no style wiring', t => {
 test('refuses to onboard the CI repo itself', t => {
   const env = isolatedEnv(t)
   // This checkout, a clone of it (by package name) and a repo named by its slug.
-  const own = runCli(['onboard', '-C', ROOT, '--dry-run', '--no-push'], { env })
+  const own = runCli(['onboard', '-C', REPO_ROOT, '--dry-run', '--no-push'], { env })
   assert.equal(own.status, 1)
-  assert.match(own.stderr, /is ebalzan\/ci itself, which is not onboarded/)
+  assert.match(own.stderr, /is optimahq\/basewright itself, which is not onboarded/)
 
   const clone = gitRepo(t, env, {
-    'package.json': '{ "name": "@ebalzan/ci", "version": "1.0.0" }\n',
+    'package.json': '{ "name": "@basewright/ci", "version": "1.0.0" }\n',
   })
   const byName = runCli(['onboard', '-C', clone.dir, '--dry-run', '--no-push'], { env })
   assert.equal(byName.status, 1)
@@ -246,7 +250,7 @@ test('refuses to onboard the CI repo itself', t => {
 
   const other = gitRepo(t, env)
   const bySlug = runCli(
-    ['onboard', '-C', other.dir, '-R', 'EBalzan/CI', '--dry-run', '--no-push'],
+    ['onboard', '-C', other.dir, '-R', 'OptimaHQ/Basewright', '--dry-run', '--no-push'],
     { env },
   )
   assert.equal(bySlug.status, 1)

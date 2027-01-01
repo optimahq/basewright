@@ -3,9 +3,9 @@ import path from 'node:path'
 import { verify } from '../lib/verify/index.ts'
 
 const USAGE = `Usage:
-  ebalzan-config verify [dir]   check a repo extends this package (default: .)
+  basewright-config verify [dir]   check a repo extends this package (default: .)
 
-Commit messages are checked by @ebalzan/ci (\`ebalzan-ci commit-msg\`).`
+Commit messages are checked by @basewright/ci (\`basewright-ci commit-msg\`).`
 
 const commands = {
   async verify(dir = '.') {

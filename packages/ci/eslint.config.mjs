@@ -1,7 +1,7 @@
-// ESLint: the shared rules from @ebalzan/config, then this repo's own blocks.
+// ESLint: the shared rules from @basewright/config, then this repo's own blocks.
 // A later block wins for the files it matches, e.g. { ignores: ['generated/'] }
 // or { files: [...], rules: {...} }. Run with `npm run lint`.
-import node from '@ebalzan/config/eslint/node'
+import node from '@basewright/config/eslint/node'
 
 export default [
   ...node,

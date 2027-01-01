@@ -1,4 +1,4 @@
-// onboard.mjs — `ebalzan-ci onboard`: bring a repo under the shared rules in
+// onboard.mjs — `basewright-ci onboard`: bring a repo under the shared rules in
 // one step. The templates/ files, the .gitignore entries and the npm wiring go
 // into one local commit; then (unless --no-push) dev is created on GitHub when
 // missing, `sync` runs, and the branch is pushed. Every step prints what it
@@ -28,10 +28,15 @@ const TEMPLATES_DIR = join(CI_ROOT, 'templates')
 const CI_PKG = JSON.parse(readFileSync(join(CI_ROOT, 'package.json'), 'utf8'))
 // The slug every caller's `uses:` names: package.json "repository" (change it there if you fork).
 const CI_REPO = (CI_PKG.repository?.url ?? '').replace(/^.*github\.com[/:]|\.git$/g, '')
+// The package's folder in that repo ("repository.directory"), and the two ways callers name it.
+const CI_DIR = CI_PKG.repository?.directory ?? ''
+const CI_PATH = CI_DIR ? `${CI_REPO}/${CI_DIR}` : CI_REPO // uses: <path>/actions/<name>@<ref>
+const CI_PRESET = `${CI_REPO}/${CI_DIR && `/${CI_DIR}`}` // github><preset>/renovate/tooling
 const CI_PACKAGE = CI_PKG.name
 const CI_MAJOR = CI_PKG.version.split('.')[0]
-const CONFIG_PACKAGE = '@ebalzan/config'
-const DEFAULT_BRANCH = 'ci/onboard-ebalzan-ci'
+const DEFAULT_REF = `ci-v${CI_MAJOR}`
+const CONFIG_PACKAGE = '@basewright/config'
+const DEFAULT_BRANCH = 'ci/onboard-basewright-ci'
 
 // Templates the repo owns once written: never overwritten, even with --force.
 const NEVER_OVERWRITE = ['.github/workflows/deploy.yml']
@@ -60,7 +65,7 @@ const RENOVATE_FILES = [
 // own .gitignore ends with the same lines (test/onboard.test.mjs checks it).
 export const GITIGNORE_SNIPPET = 'secrets.gitignore'
 
-export const HELP = `Usage: ebalzan-ci onboard [options]
+export const HELP = `Usage: basewright-ci onboard [options]
 
 Bring a repo under the shared rules in one step. In the repo's checkout it:
   1. creates a branch (${DEFAULT_BRANCH}) from dev — or from the default
@@ -80,7 +85,7 @@ Bring a repo under the shared rules in one step. In the repo's checkout it:
   5. commits it all as \`ci: onboard <ci repo>\`.
 Then, unless --no-push:
   6. creates the dev branch on GitHub if it is missing;
-  7. runs \`ebalzan-ci sync\` (variables, secrets, settings, rulesets);
+  7. runs \`basewright-ci sync\` (variables, secrets, settings, rulesets);
   8. pushes the branch. The auto-pr.yml it adds runs on that very push and
      opens the PR into dev. Review and squash-merge it.
 
@@ -88,7 +93,7 @@ Options:
   -C, --repo-dir DIR     Checkout of the repo to onboard (default: .)
   -R, --repo OWNER/REPO  Its slug (default: from DIR's git remote)
       --runs-on LABEL    Runner label for every job (default: ubuntu-latest)
-      --ref REF          Ref the callers pin (default: v${CI_MAJOR}, this package's major)
+      --ref REF          Ref the callers pin (default: ${DEFAULT_REF}, this package's major)
       --branch NAME      Branch to commit on (default: ${DEFAULT_BRANCH})
       --force [FILE]     Overwrite FILE (a template path, e.g.
                          .github/workflows/pr-checks.yml) when it exists;
@@ -112,7 +117,7 @@ function parseOnboardArgs(argv) {
     repoDir: '.',
     repo: '',
     runsOn: 'ubuntu-latest',
-    ref: `v${CI_MAJOR}`,
+    ref: DEFAULT_REF,
     branch: DEFAULT_BRANCH,
     forceAll: false,
     forceFiles: [],
@@ -222,7 +227,8 @@ function render(rel, dir, opts) {
   const src = join(TEMPLATES_DIR, rel)
   const dest = join(dir, rel)
   const text = readFileSync(src, 'utf8')
-    .replaceAll('__CI_REPO__', CI_REPO)
+    .replaceAll('__CI_REPO__', CI_PATH)
+    .replaceAll('__CI_PRESET__', CI_PRESET)
     .replaceAll('__CI_REF__', opts.ref)
     .replaceAll('__CI_PACKAGE__', CI_PACKAGE)
     .replaceAll('__RUNS_ON__', opts.runsOn)
@@ -267,9 +273,9 @@ async function run(opts) {
   // of itself. Caught by its checkout, its slug or its package name.
   const isNode = existsSync(join(dir, 'package.json'))
   if (
-    samePath(dir, CI_ROOT) ||
+    samePath(join(dir, CI_DIR), CI_ROOT) ||
     repo.toLowerCase() === CI_REPO.toLowerCase() ||
-    (isNode && readPackage(dir).name === CI_PACKAGE)
+    [dir, join(dir, CI_DIR)].some(path => readPackage(path).name === CI_PACKAGE)
   ) {
     throw new Error(`${dir} is ${CI_REPO} itself, which is not onboarded.`)
   }
@@ -494,7 +500,7 @@ async function run(opts) {
 
   const syncArgs = ['--repo-dir', dir, '--repo', repo, ...(opts.yes ? ['--yes'] : [])]
   if ((await sync(syncArgs)) !== 0) {
-    warn(`Sync did not finish; fix the cause and re-run: ebalzan-ci sync -C ${dir}`)
+    warn(`Sync did not finish; fix the cause and re-run: basewright-ci sync -C ${dir}`)
   }
 
   git('push', '--quiet', '-u', 'origin', opts.branch)

@@ -1,6 +1,6 @@
 // The AUTO_* knobs every shared action reads: the caller repo's variables
 // first, then config/actions.env from the copy of this repo the runner
-// downloaded for `uses: ebalzan/ci/actions/<name>@<ref>` (the whole repo at
+// downloaded for `uses: optimahq/basewright/packages/ci/actions/<name>@<ref>` (the whole repo at
 // that ref), then BRANCH_DEFAULTS — the one place `dev` and `main` are the
 // default branches; the scripts after it require AUTO_BASE_BRANCH and
 // AUTO_RELEASE_BRANCH. Nothing copies the shared values onto the calling

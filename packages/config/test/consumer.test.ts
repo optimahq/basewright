@@ -9,7 +9,8 @@ import { after, before, test } from 'node:test'
 import { verify } from '../src/lib/verify/index.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const tool = (name: string) => path.join(ROOT, 'node_modules/.bin', name)
+// npm workspaces install into the repo root.
+const tool = (name: string) => path.join(ROOT, '../../node_modules/.bin', name)
 
 let dir: string
 
@@ -27,20 +28,20 @@ function run(bin: string, ...args: string[]) {
 
 before(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'consumer-'))
-  mkdirSync(path.join(dir, 'node_modules/@ebalzan'), { recursive: true })
-  symlinkSync(ROOT, path.join(dir, 'node_modules/@ebalzan/config'))
+  mkdirSync(path.join(dir, 'node_modules/@basewright'), { recursive: true })
+  symlinkSync(ROOT, path.join(dir, 'node_modules/@basewright/config'))
   write('package.json', {
     name: 'consumer',
     type: 'module',
-    prettier: '@ebalzan/config/prettier',
-    devDependencies: { '@ebalzan/config': '0.1.0' },
+    prettier: '@basewright/config/prettier',
+    devDependencies: { '@basewright/config': '0.1.0' },
   })
   write(
     'eslint.config.js',
-    `import node from '@ebalzan/config/eslint/node'\nexport default [...node, { rules: { 'no-console': 'error' } }]\n`,
+    `import node from '@basewright/config/eslint/node'\nexport default [...node, { rules: { 'no-console': 'error' } }]\n`,
   )
   write('tsconfig.json', {
-    extends: '@ebalzan/config/tsconfig/node.json',
+    extends: '@basewright/config/tsconfig/node.json',
     compilerOptions: { outDir: 'dist', rootDir: 'src' },
     include: ['src/**/*.ts'],
   })
@@ -87,13 +88,13 @@ test('verify fails a repo that copies instead of extending', async () => {
     assert.deepEqual(failed, ['prettier', 'typescript', 'typescript'])
   } finally {
     rmSync(path.join(dir, '.prettierrc.json'))
-    write('tsconfig.json', { extends: '@ebalzan/config/tsconfig/node.json' })
+    write('tsconfig.json', { extends: '@basewright/config/tsconfig/node.json' })
   }
 })
 
 // The tests above import the source; this one runs the compiled bin.
-test('the built ebalzan-config bin runs', () => {
-  const bin = path.join(ROOT, 'dist/bin/ebalzan-config.js')
+test('the built basewright-config bin runs', () => {
+  const bin = path.join(ROOT, 'dist/bin/basewright-config.js')
   const result = spawnSync(process.execPath, [bin, 'verify', dir], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stdout + result.stderr)
 })

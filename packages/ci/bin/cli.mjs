@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 //
-// ebalzan-ci — the command-line entry point of @ebalzan/ci.
+// basewright-ci — the command-line entry point of @basewright/ci.
 //
-// sync is lib/sync.mjs, onboard lib/onboard.mjs. `ebalzan-ci <cmd> --help`
+// sync is lib/sync.mjs, onboard lib/onboard.mjs. `basewright-ci <cmd> --help`
 // prints the command's own help.
 
 import { spawnSync } from 'node:child_process'
@@ -19,7 +19,7 @@ const BIN_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = dirname(BIN_DIR)
 const COMMITLINT_CONFIG = join(ROOT, 'commitlint.config.mjs')
 
-const HELP = `Usage: ebalzan-ci <command> [options]
+const HELP = `Usage: basewright-ci <command> [options]
 
 Commands:
   sync           Push variables, secrets, settings and rulesets to this repo
@@ -28,7 +28,7 @@ Commands:
   version        Print the package version
   help           Show this help
 
-Run 'ebalzan-ci <command> --help' for a command's options.`
+Run 'basewright-ci <command> --help' for a command's options.`
 
 function version() {
   return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
@@ -42,7 +42,7 @@ function version() {
 function commitMsg(args) {
   const [arg] = args
   if (!arg || arg === '--help' || arg === '-h') {
-    console.log('Usage: ebalzan-ci commit-msg <message-file | subject>')
+    console.log('Usage: basewright-ci commit-msg <message-file | subject>')
     return arg ? 0 : 1
   }
   const text = existsSync(arg) ? readFileSync(arg, 'utf8') : arg
@@ -56,7 +56,7 @@ function commitMsg(args) {
     stdio: ['pipe', 'inherit', 'inherit'],
   })
   if (result.error) {
-    console.error(`ebalzan-ci: could not run commitlint: ${result.error.message}`)
+    console.error(`basewright-ci: could not run commitlint: ${result.error.message}`)
     return 127
   }
   if (result.status === 0) return 0
@@ -93,7 +93,7 @@ async function main(argv) {
       console.log(HELP)
       return command === undefined ? 1 : 0
     default:
-      console.error(`ebalzan-ci: unknown command '${command}'.\n\n${HELP}`)
+      console.error(`basewright-ci: unknown command '${command}'.\n\n${HELP}`)
       return 1
   }
 }

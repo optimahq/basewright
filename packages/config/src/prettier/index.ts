@@ -1,7 +1,7 @@
 import type { Config } from 'prettier'
 
 // The one Prettier config. A repo with no overrides points at it from
-// package.json ("prettier": "@ebalzan/config/prettier"); one with overrides
+// package.json ("prettier": "@basewright/config/prettier"); one with overrides
 // spreads it in prettier.config.mjs.
 const config: Config = {
   printWidth: 100,

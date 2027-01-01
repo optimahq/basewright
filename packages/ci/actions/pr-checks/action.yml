@@ -102,6 +102,6 @@ runs:
           RELEASE_TITLE="$(node "$CI_ROOT/scripts/release-title.mjs")"
           export RELEASE_TITLE
         fi
-        "$CI_ROOT/node_modules/.bin/danger" ci \
+        "$CI_ROOT/../../node_modules/.bin/danger" ci \
           --dangerfile "$GITHUB_ACTION_PATH/dangerfile.mjs" \
           --id "$PR_KIND-pr" --failOnErrors --no-publish-check

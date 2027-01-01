@@ -61,8 +61,8 @@ test('commit-msg lets git-generated subjects through', () => {
 
 test('commands print their own --help', () => {
   for (const [command, marker] of [
-    ['sync', /Usage: ebalzan-ci sync/],
-    ['onboard', /Usage: ebalzan-ci onboard/],
+    ['sync', /Usage: basewright-ci sync/],
+    ['onboard', /Usage: basewright-ci onboard/],
   ]) {
     const result = runCli([command, '--help'])
     assert.equal(result.status, 0, command)

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.eslintcache
+# npm pack output.
+*.tgz
+
+# packages/ci/templates/secrets.gitignore, as `basewright-ci onboard` adds it to every repo.
+# Actions secrets, pushed by `basewright-ci sync`. Never commit them.
+/.github/secrets.env
+/.github/secrets.*.env
+!/.github/secrets*.env.example

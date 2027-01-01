@@ -9,7 +9,7 @@
 #   actions/setup-node   node-<input>       e.g. node-cache: npm
 #                        node-version and node-version-file keep their names.
 #
-#   - uses: ebalzan/ci/actions/setup@v2
+#   - uses: optimahq/basewright/packages/ci/actions/setup@ci-v3
 #     with:
 #       checkout-fetch-depth: 0
 #       node-cache: npm

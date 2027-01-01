@@ -7,7 +7,7 @@ export { CODE_FILES }
 // base + the Node.js globals, for services and scripts.
 const config: Linter.Config[] = [
   ...base,
-  { name: 'ebalzan/node', files: CODE_FILES, languageOptions: { globals: globals.node } },
+  { name: 'basewright/node', files: CODE_FILES, languageOptions: { globals: globals.node } },
 ]
 
 export default config

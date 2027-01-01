@@ -1,0 +1,6 @@
+# Generated.
+package-lock.json
+dist/
+
+# Claude prompts: Prettier would read the __PLACEHOLDERS__ as bold.
+packages/ci/actions/*/*-prompt.md

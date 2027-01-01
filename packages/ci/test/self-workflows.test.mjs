@@ -1,5 +1,5 @@
 // This repo's own workflows (.github/workflows) run its actions from the commit
-// under test (./actions/<name>), never a released ebalzan/ci/…@vN, and keep the
+// under test (./packages/ci/actions/<name>), never a released tag, and keep the
 // job and file names the onboarded templates have, which the rulesets, the
 // release action and the Auto PR wait depend on.
 
@@ -9,9 +9,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { desiredState } from '../lib/config.mjs'
-import { ROOT, tempDir } from './helpers.mjs'
+import { REPO_ROOT, ROOT, tempDir } from './helpers.mjs'
 
-const SELF = join(ROOT, '.github', 'workflows')
+const SELF = join(REPO_ROOT, '.github', 'workflows')
 const TEMPLATES = join(ROOT, 'templates', '.github', 'workflows')
 const read = (dir, file) => readFileSync(join(dir, file), 'utf8')
 const jobNames = text => [...text.matchAll(/^ {4}name: (.+)$/gm)].map(([, name]) => name)
@@ -26,9 +26,9 @@ test('the workflows run the actions by local path, never a released tag', () => 
   let calls = 0
   for (const file of readdirSync(SELF)) {
     const text = read(SELF, file)
-    assert.doesNotMatch(text, /uses: ebalzan\/ci\//i, file)
+    assert.doesNotMatch(text, /uses: (optimahq\/basewright|ebalzan\/ci)\//i, file)
     assert.doesNotMatch(text, /__CI_(REPO|REF)__|__RUNS_ON__/, file)
-    for (const [, path] of text.matchAll(/uses: \.\/(actions\/[a-z-]+)\s/g)) {
+    for (const [, path] of text.matchAll(/uses: \.\/packages\/ci\/(actions\/[a-z-]+)\s/g)) {
       calls++
       assert.ok(existsSync(join(ROOT, path, 'action.yml')), `${file}: ${path} is missing`)
     }
@@ -36,7 +36,7 @@ test('the workflows run the actions by local path, never a released tag', () => 
   assert.ok(calls >= 3, 'auto-pr, pr-checks and release each call an action')
 })
 
-test('every job sets up through ./actions/setup, after a sparse checkout of it', () => {
+test('every job sets up through the local actions/setup, after a sparse checkout of it', () => {
   for (const file of readdirSync(SELF)) {
     const text = read(SELF, file)
     assert.doesNotMatch(text, /uses: actions\/setup-node@/, file)
@@ -46,10 +46,12 @@ test('every job sets up through ./actions/setup, after a sparse checkout of it',
         ([, uses]) => uses,
       )
       assert.match(steps[0], /^actions\/checkout@/, file)
-      assert.equal(steps[1], './actions/setup', file)
+      assert.equal(steps[1], './packages/ci/actions/setup', file)
       assert.equal(steps.filter(uses => uses.startsWith('actions/checkout@')).length, 1, file)
-      const bootstrap = job.split('uses: ./actions/setup')[0].split('uses: actions/checkout@')[1]
-      assert.match(bootstrap, /^ {10}sparse-checkout: actions\/setup$/m, file)
+      const bootstrap = job
+        .split('uses: ./packages/ci/actions/setup')[0]
+        .split('uses: actions/checkout@')[1]
+      assert.match(bootstrap, /^ {10}sparse-checkout: packages\/ci\/actions\/setup$/m, file)
       assert.match(bootstrap, /^ {10}persist-credentials: false$/m, file)
     }
   }
@@ -93,7 +95,7 @@ test('dev requires a PR and the checks of pr-checks.yml, and only GitHub Actions
   const { rulesets } = desiredState({
     sharedDir: join(ROOT, 'config'),
     secretsDir: tempDir(t),
-    repoDir: ROOT,
+    repoDir: REPO_ROOT,
   })
   const { body } = rulesets.find(({ file }) => file === 'require-pull-request.json')
   assert.equal(body.enforcement, 'active')

@@ -1,13 +1,14 @@
 # =============================================================================
 # PR Checks — this repo's own, not an onboarded copy.
 #
-#   pr-check / Work PR     ./actions/pr-checks for feat/fix/… PRs into dev.
-#   pr-check / Release PR  ./actions/pr-checks for the dev → main PR.
-#   Validate               npm run check, lint, lint:ci, format:check and test.
+#   pr-check / Work PR     ./packages/ci/actions/pr-checks for feat/fix/… PRs into dev.
+#   pr-check / Release PR  ./packages/ci/actions/pr-checks for the dev → main PR.
+#   Validate               build, check, lint, lint:ci, format:check, typecheck,
+#                          test and a dry-run pack, for every package.
 #
-# The same jobs as templates/.github/workflows/pr-checks.yml, but the actions
-# run from the PR's head instead of ebalzan/ci/actions/…@v2, so a PR that
-# changes a check is held to the changed check. Even ./actions/setup is the
+# The same jobs as packages/ci/templates/.github/workflows/pr-checks.yml, but the actions
+# run from the PR's head instead of optimahq/basewright/packages/ci/actions/…@ci-v3, so a PR that
+# changes a check is held to the changed check. Even ./packages/ci/actions/setup is the
 # local copy: a sparse checkout of it comes first, then it checks out the PR's
 # head and sets up Node.
 #
@@ -53,21 +54,21 @@ jobs:
     if: ${{ github.event.pull_request.head.ref != 'dev' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
-      # ./actions/setup is a local action: its files must be on disk before it
+      # ./packages/ci/actions/setup is a local action: its files must be on disk before it
       # runs. This fetches only them, from the workflow's own commit; setup then
       # checks out the ref the job needs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: actions/setup
+          sparse-checkout: packages/ci/actions/setup
           persist-credentials: false
           show-progress: false
 
-      - uses: ./actions/setup
+      - uses: ./packages/ci/actions/setup
         with:
           checkout-ref: ${{ github.event.pull_request.head.sha }}
           checkout-fetch-depth: 0
 
-      - uses: ./actions/pr-checks
+      - uses: ./packages/ci/actions/pr-checks
         with:
           kind: work
           project-token: ${{ secrets.GH_PROJECT_TOKEN }}
@@ -77,22 +78,22 @@ jobs:
     if: ${{ github.event.pull_request.head.ref == 'dev' && !github.event.pull_request.draft && !(github.event.action == 'labeled' && github.event.label.name == 'ship') }}
     runs-on: ubuntu-latest
     steps:
-      # ./actions/setup is a local action: its files must be on disk before it
+      # ./packages/ci/actions/setup is a local action: its files must be on disk before it
       # runs. This fetches only them, from the workflow's own commit; setup then
       # checks out the ref the job needs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: actions/setup
+          sparse-checkout: packages/ci/actions/setup
           persist-credentials: false
           show-progress: false
 
       # Full history with the tags: git-cliff computes the version from them.
-      - uses: ./actions/setup
+      - uses: ./packages/ci/actions/setup
         with:
           checkout-ref: ${{ github.event.pull_request.head.sha }}
           checkout-fetch-depth: 0
 
-      - uses: ./actions/pr-checks
+      - uses: ./packages/ci/actions/pr-checks
         with:
           kind: release
           project-token: ${{ secrets.GH_PROJECT_TOKEN }}
@@ -102,21 +103,23 @@ jobs:
     if: ${{ !github.event.pull_request.draft && !(github.event.action == 'labeled' && github.event.label.name == 'ship' && github.event.pull_request.head.ref == 'dev') }}
     runs-on: ubuntu-latest
     steps:
-      # ./actions/setup is a local action: its files must be on disk before it
+      # ./packages/ci/actions/setup is a local action: its files must be on disk before it
       # runs. This fetches only them, from the workflow's own commit; setup then
       # checks out the ref the job needs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: actions/setup
+          sparse-checkout: packages/ci/actions/setup
           persist-credentials: false
           show-progress: false
 
-      - uses: ./actions/setup
+      - uses: ./packages/ci/actions/setup
         with:
           checkout-ref: ${{ github.event.pull_request.head.sha }}
           node-cache: npm
 
       - run: npm ci --no-audit --no-fund
+      # The packages lint and format with @basewright/config's own dist/.
+      - run: npm run build
       - run: npm run check
       - run: npm run lint
 
@@ -141,4 +144,7 @@ jobs:
       - run: npm run lint:ci
 
       - run: npm run format:check
+      - run: npm run typecheck
       - run: npm test
+      # What a repo would install: catches a file missing from "files".
+      - run: npm pack --dry-run --workspaces --ignore-scripts

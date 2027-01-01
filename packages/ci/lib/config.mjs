@@ -125,8 +125,9 @@ export function secretValue({ key, value, file }) {
 // installed npm package.
 export function sharedSecretsDir(ciRoot, env = process.env) {
   if (env.CI_SECRETS_DIR) return env.CI_SECRETS_DIR
-  if (existsSync(join(ciRoot, '.git'))) return join(ciRoot, 'config')
-  return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'ebalzan-ci')
+  // In a checkout this package is packages/ci, so .git is two levels up.
+  if (existsSync(join(ciRoot, '..', '..', '.git'))) return join(ciRoot, 'config')
+  return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'basewright-ci')
 }
 
 // ---- validation ----------------------------------------------------------------

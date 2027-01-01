@@ -1,5 +1,5 @@
 // The one Conventional Commits rule (commitlint), used by the husky commit-msg
-// hook (`ebalzan-ci commit-msg`) and by the PR check on the PR title and
+// hook (`basewright-ci commit-msg`) and by the PR check on the PR title and
 // every commit of the PR (actions/pr-checks). The types come from
 // config/types.json.
 //

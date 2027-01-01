@@ -10,7 +10,7 @@ export const CODE_FILES = ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}']
 // does not get JS rules run over it.
 const config: Linter.Config[] = [
   {
-    name: 'ebalzan/ignores',
+    name: 'basewright/ignores',
     ignores: [
       'dist/',
       'build/',
@@ -23,7 +23,7 @@ const config: Linter.Config[] = [
       '.cursor/',
     ],
   },
-  { ...js.configs.recommended, name: 'ebalzan/js', files: CODE_FILES },
+  { ...js.configs.recommended, name: 'basewright/js', files: CODE_FILES },
   ...tseslint.configs.recommended.map((preset: Linter.Config) => ({
     ...preset,
     files: preset.files ?? CODE_FILES,

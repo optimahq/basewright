@@ -7,7 +7,7 @@ import type { Linter } from 'eslint'
 // "Label reference not found".
 const config: Linter.Config[] = markdown.configs.recommended.map(preset => ({
   ...preset,
-  name: 'ebalzan/markdown',
+  name: 'basewright/markdown',
   language: 'markdown/gfm',
 }))
 

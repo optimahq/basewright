@@ -1,4 +1,4 @@
-// sync.mjs — `ebalzan-ci sync`: make GitHub repos match the config files.
+// sync.mjs — `basewright-ci sync`: make GitHub repos match the config files.
 // lib/config.mjs reads what each repo should have; lib/github.mjs reads and
 // writes what it has. Every step prints what it does; --dry-run stops before
 // any write.
@@ -17,7 +17,7 @@ const SECTIONS = ['vars', 'secrets', 'settings', 'rulesets']
 // Rulesets named like this are managed here, and --prune may delete them.
 const MANAGED_RULESET_PREFIX = 'ci: '
 
-export const HELP = `Usage: ebalzan-ci sync [options]
+export const HELP = `Usage: basewright-ci sync [options]
 
 Make the GitHub repo of the checkout you run it in match the config files:
 Actions variables and secrets, repository settings and branch rulesets. Each comes from two layers; for any
@@ -36,7 +36,7 @@ key, the repo's own value wins.
     ruleset is matched to the one on GitHub by its "name".
   - KEY_FILE=path in a secrets file sets KEY from that file's contents.
   - Secrets files are gitignored. <secrets> is $CI_SECRETS_DIR, else config/ in
-    a git checkout of this package, else ~/.config/ebalzan-ci.
+    a git checkout of this package, else ~/.config/basewright-ci.
   - Removing a key does not delete it on GitHub: pass --prune. It only deletes
     rulesets named "${MANAGED_RULESET_PREFIX}…".
 

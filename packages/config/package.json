@@ -1,12 +1,13 @@
 {
-  "name": "@ebalzan/config",
+  "name": "@basewright/config",
   "version": "2.0.1",
   "description": "Shared Prettier, ESLint and TypeScript rules. Each repo extends them and adds only what is its own.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ebalzan/config.git"
+    "url": "git+https://github.com/optimahq/basewright.git",
+    "directory": "packages/config"
   },
   "engines": {
     "node": ">=24"
@@ -37,7 +38,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "ebalzan-config": "dist/bin/ebalzan-config.js"
+    "basewright-config": "dist/bin/basewright-config.js"
   },
   "scripts": {
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
@@ -51,7 +52,7 @@
     "validate": "npm run build && npm run lint && npm run format:check && npm run typecheck && npm test",
     "prepublishOnly": "npm run validate"
   },
-  "prettier": "@ebalzan/config/prettier",
+  "prettier": "@basewright/config/prettier",
   "dependencies": {
     "@eslint/js": "10.0.1",
     "@eslint/markdown": "8.0.3",

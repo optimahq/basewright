@@ -1,0 +1,84 @@
+# =============================================================================
+# Deploy — publishes a release of one package to npm.
+#
+# The tag names the package and its version: config-v2.0.1 is packages/config at
+# 2.0.1. Run it by hand (Actions → Deploy → Run workflow) to publish a tag
+# again, e.g. after a failed publish. A version npm already has is skipped, so a
+# re-run is harmless. release.yml calls it with the tag of the release.
+#
+# npm trusted publishing (OIDC, no token): on npmjs.com, each package → Settings
+# → Trusted publishing → GitHub Actions, repository optimahq/basewright,
+# workflow release.yml (a release's run) — add deploy.yml too for runs by hand
+# — and environment `npm`. The job needs id-token: write; release.yml's
+# `deploy` job grants the same and this file may not ask for more.
+# =============================================================================
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release to publish (<package>-vX.Y.Z).
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to publish (<package>-vX.Y.Z).
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    environment: npm
+    # One publish at a time, never cancelled half-way.
+    concurrency:
+      group: deploy-npm
+      cancel-in-progress: false
+    steps:
+      # ./packages/ci/actions/setup is a local action: its files must be on disk before it
+      # runs. This fetches only them, from the workflow's own commit; setup then
+      # checks out the ref the job needs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: packages/ci/actions/setup
+          persist-credentials: false
+          show-progress: false
+
+      - uses: ./packages/ci/actions/setup
+        with:
+          checkout-ref: ${{ inputs.tag }}
+          node-registry-url: https://registry.npmjs.org
+
+      # --ignore-scripts keeps the dependencies' install scripts out of a job
+      # that can publish, and skips `prepare` and `prepublishOnly`: PR Checks
+      # already ran them on this commit. So a package with a build is built here.
+      - name: Publish
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^([a-z]+)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || [ ! -f "packages/${BASH_REMATCH[1]}/package.json" ]; then
+            echo "::error::'$TAG' is not <package>-vX.Y.Z for a folder of packages/."
+            exit 1
+          fi
+          dir="packages/${BASH_REMATCH[1]}"
+          tagged="${BASH_REMATCH[2]}"
+          name="$(node -p 'require(`./${process.argv[1]}/package.json`).name' "$dir")"
+          version="$(node -p 'require(`./${process.argv[1]}/package.json`).version' "$dir")"
+          if [ "$version" != "$tagged" ]; then
+            echo "::error::$TAG has $dir/package.json version $version."
+            exit 1
+          fi
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "::notice::$name@$version is already on npm: nothing to publish."
+            exit 0
+          fi
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build --if-present --workspace "$name"
+          npm publish --workspace "$name" --provenance --access public --ignore-scripts

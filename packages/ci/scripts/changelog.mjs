@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url'
 import { TYPES } from '../commitlint.config.mjs'
 
 const ROOT = new URL('../', import.meta.url)
-const GIT_CLIFF = fileURLToPath(new URL('node_modules/.bin/git-cliff', ROOT))
+// npm workspaces install into the repo root, two levels above this package.
+const GIT_CLIFF = fileURLToPath(new URL('../../node_modules/.bin/git-cliff', ROOT))
 const CLIFF_CONFIG = fileURLToPath(new URL('config/cliff.toml', ROOT))
 
 export const HEADING = '## Changes'
