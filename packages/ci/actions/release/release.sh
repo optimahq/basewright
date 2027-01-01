@@ -21,7 +21,7 @@
 #   tag  vX.Y.Z
 #   sha  the commit the tag points at
 #
-# Env: PR_TITLE, HEAD_SHA (the checked-out PR head). Needs the root package
+# Env: PR_TITLE, HEAD_SHA (the checked-out PR head). Needs this package
 # installed (git-cliff).
 set -euo pipefail
 

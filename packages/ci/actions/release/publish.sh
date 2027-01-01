@@ -8,7 +8,7 @@
 # vX.Y.Z (scripts/changelog.mjs).
 #
 # Env: GH_TOKEN, GH_REPO, PR_BODY, TAG, plus the runner's RUNNER_TEMP. Needs the
-# root package installed (git-cliff).
+# package installed (git-cliff).
 set -euo pipefail
 
 ci_root="$(dirname "${BASH_SOURCE[0]}")/../.."

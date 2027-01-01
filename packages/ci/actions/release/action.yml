@@ -5,7 +5,7 @@
 # pull_request event of that PR (the calling job checks its head is dev):
 #
 #   1. Set up             CI_ROOT (this repo's copy) for the later steps; the
-#                         root package (git-cliff); the AUTO_* variables and
+#                         package (git-cliff); the AUTO_* variables and
 #                         the branch defaults (scripts/shared-vars.mjs).
 #   2. Verify             `labeled`: dev is still the PR's head, main is in its
 #                         history (a fast-forward), it has no merge commit, and
@@ -57,7 +57,7 @@ runs:
       run: |
         CI_ROOT="$(cd "$GITHUB_ACTION_PATH/../.." && pwd)"
         echo "CI_ROOT=$CI_ROOT" >> "$GITHUB_ENV"
-        npm ci --ignore-scripts --no-audit --no-fund --prefix "$CI_ROOT"
+        npm ci --ignore-scripts --no-audit --no-fund --prefix "$CI_ROOT/../.." --workspace @basewright/ci
         node "$CI_ROOT/scripts/shared-vars.mjs"
 
     - name: Check merged
