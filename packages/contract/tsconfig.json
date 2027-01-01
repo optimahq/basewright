@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@basewright/config/tsconfig/base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    // No DOM and no Node types: this code runs in Node, browsers and React Native.
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "types": [],
+    "declaration": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"]
+}
