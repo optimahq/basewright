@@ -1,6 +1,6 @@
 {
   "name": "@basewright/config",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "description": "Shared Prettier, ESLint and TypeScript rules. Each repo extends them and adds only what is its own.",
   "license": "MIT",
   "type": "module",
