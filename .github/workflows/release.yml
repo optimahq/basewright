@@ -4,9 +4,10 @@
 # The same jobs as packages/ci/templates/.github/workflows/release.yml: add the `ship`
 # label to the dev → main release PR once its checks pass (the PR check and
 # Validate), and ./packages/ci/actions/release
-# fast-forwards main to dev, bumps package.json, pushes vX.Y.Z and the moving
-# major tag vX (what every onboarded repo pins) and creates the GitHub Release.
-# Then `deploy` publishes that tag to npm (deploy.yml).
+# fast-forwards main to dev, bumps the packages that changed, pushes their
+# <package>-vX.Y.Z tags and the moving ci-vX (what every onboarded repo pins) and
+# creates a GitHub Release for each. .github/release-packages.json lists the
+# packages. Then `deploy` publishes them to npm in that order (deploy.yml).
 #
 # The action runs from the PR's head, the commit being released, instead of
 # optimahq/basewright/packages/ci/actions/release@ci-v3. ./packages/ci/actions/setup is the local copy too: a
@@ -43,7 +44,7 @@ jobs:
       AUTO_BASE_BRANCH: dev
       AUTO_RELEASE_BRANCH: main
     outputs:
-      tag: ${{ steps.release.outputs.tag }}
+      packages: ${{ steps.release.outputs.packages }}
       sha: ${{ steps.release.outputs.sha }}
     steps:
       # ./packages/ci/actions/setup is a local action: its files must be on disk before it
@@ -71,12 +72,13 @@ jobs:
 
   deploy:
     needs: release
-    if: ${{ needs.release.outputs.tag != '' }}
+    if: ${{ needs.release.outputs.packages != '' }}
     # Keep equal to deploy.yml's own `permissions`.
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/deploy.yml
     with:
-      tag: ${{ needs.release.outputs.tag }}
+      packages: ${{ needs.release.outputs.packages }}
+      sha: ${{ needs.release.outputs.sha }}
     secrets: inherit
