@@ -1,11 +1,11 @@
 // git-cliff (config/cliff.toml), the one place its binary, its config, the
-// bumps of config/types.json and the changelog's heading are named. The release title (release-title.mjs) reads
-// its context; the release PR body (actions/auto-pr/release-pr.sh) and the
+// bumps of config/types.json and the changelog's heading are named. The release
+// plan (release-plan.mjs) reads its context; the release PR body and the
 // fallback GitHub Release notes (actions/release/publish.sh) are its changelog.
 //
 // Two ways in:
-//   import { changelog, gitCliff } from './changelog.mjs'   (release-title.mjs, tests)
-//   node scripts/changelog.mjs [git-cliff args…]            (actions/auto-pr, actions/release)
+//   import { changelog, gitCliff } from './changelog.mjs'   (release-plan.mjs, tests)
+//   node scripts/changelog.mjs [git-cliff args…]            (actions/release)
 // The second prints `## Changes` and the changelog of the checkout in the
 // current directory, with the given range arguments (e.g. --unreleased --bump,
 // or v1.2.0..v1.3.0).
@@ -34,23 +34,37 @@ export function bumpEnv(types = TYPES) {
   return { GIT_CLIFF__BUMP__CUSTOM_MINOR_INCREMENT_REGEX: `^(${minor.join('|')})$` }
 }
 
-// git-cliff ARGS in CWD with config/cliff.toml and the bumps of TYPES: its
-// stdout, or a throw with its stderr.
-export function gitCliff(args, { cwd = process.cwd(), types = TYPES } = {}) {
-  const result = spawnSync(GIT_CLIFF, ['--config', CLIFF_CONFIG, ...args], {
+// What limits git-cliff to one package of a repo that releases several (an entry
+// of release-plan.mjs's readPackages()): the commits that change its folder or
+// its `include` files, its own <name>-vX.Y.Z tags, and its first version.
+function packageScope({ name, path, include }) {
+  return {
+    args: [
+      ...[`${path}/**`, ...include].flatMap(glob => ['--include-path', glob]),
+      ...['--tag-pattern', `^${name}-v[0-9]+\\.[0-9]+\\.[0-9]+$`],
+    ],
+    env: { GIT_CLIFF__BUMP__INITIAL_TAG: `${name}-v0.1.0` },
+  }
+}
+
+// git-cliff ARGS in CWD with config/cliff.toml and the bumps of TYPES, for PKG
+// only when given: its stdout, or a throw with its stderr.
+export function gitCliff(args, { cwd = process.cwd(), types = TYPES, pkg } = {}) {
+  const scope = pkg ? packageScope(pkg) : { args: [], env: {} }
+  const result = spawnSync(GIT_CLIFF, ['--config', CLIFF_CONFIG, ...scope.args, ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, ...bumpEnv(types), NO_COLOR: '1' },
+    env: { ...process.env, ...bumpEnv(types), ...scope.env, NO_COLOR: '1' },
   })
   if (result.error) throw new Error(`git-cliff failed: ${result.error.message}`)
   if (result.status !== 0) throw new Error(`git-cliff failed:\n${result.stderr.trim()}`)
   return result.stdout
 }
 
-// The changelog of RANGE_ARGS, under its heading, as markdown.
-export function changelog(rangeArgs, options) {
-  return `${HEADING}\n${gitCliff([...rangeArgs, '--strip', 'all'], options)}`
+// The changelog of RANGE_ARGS, under HEADING, as markdown. OPTIONS as for gitCliff().
+export function changelog(rangeArgs, { heading = HEADING, ...options } = {}) {
+  return `${heading}\n${gitCliff([...rangeArgs, '--strip', 'all'], options)}`
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
