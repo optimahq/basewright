@@ -1,0 +1,73 @@
+{
+  "name": "@ebalzan/config",
+  "version": "2.0.1",
+  "description": "Shared Prettier, ESLint and TypeScript rules. Each repo extends them and adds only what is its own.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ebalzan/config.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "tsconfig"
+  ],
+  "exports": {
+    "./prettier": {
+      "types": "./dist/prettier/index.d.ts",
+      "default": "./dist/prettier/index.js"
+    },
+    "./eslint/base": {
+      "types": "./dist/eslint/base.d.ts",
+      "default": "./dist/eslint/base.js"
+    },
+    "./eslint/node": {
+      "types": "./dist/eslint/node.d.ts",
+      "default": "./dist/eslint/node.js"
+    },
+    "./eslint/markdown": {
+      "types": "./dist/eslint/markdown.d.ts",
+      "default": "./dist/eslint/markdown.js"
+    },
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/node.json": "./tsconfig/node.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "ebalzan-config": "dist/bin/ebalzan-config.js"
+  },
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc",
+    "test": "node --test",
+    "validate": "npm run build && npm run lint && npm run format:check && npm run typecheck && npm test",
+    "prepublishOnly": "npm run validate"
+  },
+  "prettier": "@ebalzan/config/prettier",
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "@eslint/markdown": "8.0.3",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.1",
+    "typescript-eslint": "^8.73.0"
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0",
+    "prettier": "^3.0.0",
+    "typescript": ">=6.0.0 <6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  }
+}
