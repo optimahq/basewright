@@ -1,0 +1,11 @@
+{
+  "$comment": "main only through the Release workflow. Disabled by default; 15368 = GitHub Actions app. See config/README.md#rulesets.",
+  "name": "ci: require release pull request",
+  "target": "branch",
+  "enforcement": "disabled",
+  "conditions": {
+    "ref_name": { "include": ["refs/heads/main"], "exclude": [] }
+  },
+  "bypass_actors": [{ "actor_id": 15368, "actor_type": "Integration", "bypass_mode": "always" }],
+  "rules": [{ "type": "update", "parameters": { "update_allows_fetch_and_merge": false } }]
+}

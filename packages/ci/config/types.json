@@ -1,0 +1,14 @@
+{
+  "$comment": "The work types — the only place a type is defined. Key order is precedence (minor types first). See config/README.md#typesjson.",
+  "feat": { "release": "minor", "color": "1D76DB" },
+  "fix": { "release": "patch", "color": "D73A4A" },
+  "refact": { "release": "patch", "color": "FBCA04" },
+  "perf": { "release": "patch", "color": "F9D0C4" },
+  "revert": { "release": "patch", "color": "E99695" },
+  "build": { "release": "patch", "color": "0052CC" },
+  "ci": { "release": "patch", "color": "0052CC" },
+  "docs": { "release": "patch", "color": "5319E7" },
+  "test": { "release": "patch", "color": "0E8A16" },
+  "style": { "release": "patch", "color": "C2E0C6" },
+  "chore": { "release": "patch", "color": "BFD4F2" }
+}
