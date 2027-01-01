@@ -14,9 +14,12 @@
 //
 // Two ways in:
 //   import { releasePlan } from './release-plan.mjs'   (release-title.mjs, tests)
-//   node scripts/release-plan.mjs --changelog          (actions/auto-pr)
-// The second prints the changelog of the release for the checkout in the
-// current directory: one section per package, or `## Changes` without the file.
+//   node scripts/release-plan.mjs <command>            (actions/auto-pr, actions/release)
+// Commands, for the checkout in the current directory:
+//   --changelog         the release's changelog: one section per package, or
+//                       `## Changes` without the file
+//   --json              the plan as JSON, one releaseRecord() per entry
+//   --notes NAME RANGE  package NAME's changelog of a git range
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -118,6 +121,13 @@ export function releasePlan(cwd = process.cwd()) {
   })
 }
 
+// An entry as the release action passes it on. `major` is the moving major tag,
+// '' when the package has none.
+export function releaseRecord({ name, path, version, majorTag }) {
+  const tag = `${name ? `${name}-` : ''}v${version}`
+  return { name, path, version, tag, major: majorTag ? tag.split('.')[0] : '' }
+}
+
 // The release PR's changelog for the checkout in `cwd`.
 export function releaseChangelog(cwd = process.cwd()) {
   const range = ['--unreleased', '--bump']
@@ -128,11 +138,25 @@ export function releaseChangelog(cwd = process.cwd()) {
     .join('\n')
 }
 
+function main([command, name, range]) {
+  switch (command) {
+    case '--changelog':
+      return releaseChangelog()
+    case '--json':
+      return `${JSON.stringify(releasePlan().map(releaseRecord))}\n`
+    case '--notes': {
+      const pkg = readPackages()?.find(entry => entry.name === name)
+      if (!pkg || !range) throw new Error(`--notes: no package '${name ?? ''}', or no range.`)
+      return changelog([range], { pkg })
+    }
+    default:
+      throw new Error(`release-plan.mjs: unknown command '${command ?? ''}'.`)
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [flag] = process.argv.slice(2)
   try {
-    if (flag !== '--changelog') throw new Error('Usage: release-plan.mjs --changelog')
-    process.stdout.write(releaseChangelog())
+    process.stdout.write(main(process.argv.slice(2)))
   } catch (error) {
     console.error(error.message)
     process.exit(1)

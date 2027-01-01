@@ -1,6 +1,6 @@
 // The release of a repo that lists its packages in .github/release-packages.json
 // (scripts/release-plan.mjs): each package's version, the title, the changelog
-// and the mistakes that stop it, end to end with git-cliff on throwaway repos.
+// and the mistakes that stop it (the release itself: release-packages.test.mjs), end to end with git-cliff on throwaway repos.
 // A repo without the file is release-title.test.mjs's and release.test.mjs's.
 
 import assert from 'node:assert/strict'
@@ -202,27 +202,6 @@ test('the release PR of a repo without the file keeps its title and `## Changes`
   assert.equal(status, 0, log)
   assert.match(created, /--title fix: release v1\.0\.1 /)
   assert.match(body, /^## Changes\n\n### fix\n\n- a \([0-9a-f]{7}\)/)
-})
-
-test('release.sh refuses a release of several packages, and pushes nothing', t => {
-  const { dir, env, git, commit } = released(t)
-  commit('fix: a', CLIENT)
-  const before = git('for-each-ref')
-  const result = spawnSync('bash', [join(ROOT, 'actions', 'release', 'release.sh')], {
-    cwd: dir,
-    encoding: 'utf8',
-    env: {
-      ...env,
-      AUTO_BASE_BRANCH: 'dev',
-      AUTO_RELEASE_BRANCH: 'main',
-      GITHUB_OUTPUT: join(tempDir(t), 'output'),
-      HEAD_SHA: git('rev-parse', 'HEAD').trim(),
-      PR_TITLE: 'fix: release client v0.3.1',
-    },
-  })
-  assert.equal(result.status, 1)
-  assert.match(result.stdout, /releases several packages, which this action cannot do yet/)
-  assert.equal(git('for-each-ref'), before)
 })
 
 test('each mistake in the settings file has its own message', t => {

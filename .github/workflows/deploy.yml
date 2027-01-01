@@ -1,10 +1,11 @@
 # =============================================================================
-# Deploy — publishes a release of one package to npm.
+# Deploy — publishes the packages of a release to npm.
 #
-# The tag names the package and its version: config-v2.0.1 is packages/config at
-# 2.0.1. Run it by hand (Actions → Deploy → Run workflow) to publish a tag
-# again, e.g. after a failed publish. A version npm already has is skipped, so a
-# re-run is harmless. release.yml calls it with the tag of the release.
+# release.yml calls it with what it released, in the order of
+# .github/release-packages.json. packages/ci/scripts/publish-npm.sh does the work
+# and skips a version npm already has: after a failed publish, re-run the job. To
+# publish one tag by hand (Actions → Deploy → Run workflow), give it as
+# <package>-vX.Y.Z.
 #
 # npm trusted publishing (OIDC, no token): on npmjs.com, each package → Settings
 # → Trusted publishing → GitHub Actions, repository optimahq/basewright,
@@ -17,8 +18,12 @@ name: Deploy
 on:
   workflow_call:
     inputs:
-      tag:
-        description: The release to publish (<package>-vX.Y.Z).
+      packages:
+        description: The release action's `packages` output, a JSON list of { name, path, version, tag }.
+        type: string
+        required: true
+      sha:
+        description: The commit of the release.
         type: string
         required: true
   workflow_dispatch:
@@ -53,32 +58,11 @@ jobs:
 
       - uses: ./packages/ci/actions/setup
         with:
-          checkout-ref: ${{ inputs.tag }}
+          checkout-ref: ${{ inputs.sha || inputs.tag }}
           node-registry-url: https://registry.npmjs.org
 
-      # --ignore-scripts keeps the dependencies' install scripts out of a job
-      # that can publish, and skips `prepare` and `prepublishOnly`: PR Checks
-      # already ran them on this commit. So a package with a build is built here.
       - name: Publish
         env:
+          PACKAGES: ${{ inputs.packages }}
           TAG: ${{ inputs.tag }}
-        run: |
-          if [[ ! "$TAG" =~ ^([a-z]+)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || [ ! -f "packages/${BASH_REMATCH[1]}/package.json" ]; then
-            echo "::error::'$TAG' is not <package>-vX.Y.Z for a folder of packages/."
-            exit 1
-          fi
-          dir="packages/${BASH_REMATCH[1]}"
-          tagged="${BASH_REMATCH[2]}"
-          name="$(node -p 'require("./" + process.argv[1] + "/package.json").name' "$dir")"
-          version="$(node -p 'require("./" + process.argv[1] + "/package.json").version' "$dir")"
-          if [ "$version" != "$tagged" ]; then
-            echo "::error::$TAG has $dir/package.json version $version."
-            exit 1
-          fi
-          if npm view "$name@$version" version >/dev/null 2>&1; then
-            echo "::notice::$name@$version is already on npm: nothing to publish."
-            exit 0
-          fi
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build --if-present --workspace "$name"
-          npm publish --workspace "$name" --provenance --access public --ignore-scripts
+        run: bash packages/ci/scripts/publish-npm.sh

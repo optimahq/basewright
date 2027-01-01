@@ -21,9 +21,16 @@
 #                         tag vX (what callers pin) are pushed in one atomic
 #                         push. A re-run finds the tag and skips this, but for
 #                         a missing or older vX. release.sh.
+#                         A repo that lists its packages in
+#                         .github/release-packages.json releases those the title
+#                         names instead: one commit bumps them all, each gets
+#                         <name>-vX.Y.Z (and <name>-vX when it asks for one),
+#                         still in one atomic push.
 #   4. Publish            the GitHub Release vX.Y.Z, its notes the PR's
 #                         description (AI summary + changelog), else the
-#                         git-cliff changelog. publish.sh.
+#                         git-cliff changelog. With several packages, one
+#                         Release each, its notes that package's changelog.
+#                         publish.sh.
 #
 #   Check merged          `closed`, instead of 2–4: the PR was merged with a
 #                         GitHub button (squash or rebase rewrite dev's
@@ -44,11 +51,14 @@ inputs:
     default: pr-check / Release PR
 outputs:
   tag:
-    description: The new vX.Y.Z tag; empty when nothing was released.
+    description: The new vX.Y.Z tag; empty when nothing was released, or when the repo lists its packages (use `packages`).
     value: ${{ steps.release.outputs.tag }}
   sha:
-    description: The commit the tag points at.
+    description: The commit the tags point at.
     value: ${{ steps.release.outputs.sha }}
+  packages:
+    description: What was released, in publishing order, as a JSON list of { name, path, version, tag }; empty when nothing was. A repo that lists no packages gets one entry with an empty name.
+    value: ${{ steps.release.outputs.packages }}
 runs:
   using: composite
   steps:
@@ -95,4 +105,5 @@ runs:
         GH_REPO: ${{ github.repository }}
         PR_BODY: ${{ github.event.pull_request.body }}
         TAG: ${{ steps.release.outputs.tag }}
+        PACKAGES: ${{ steps.release.outputs.packages }}
       run: bash "$GITHUB_ACTION_PATH/publish.sh"

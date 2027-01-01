@@ -11,17 +11,20 @@
 //   import { planTitle } from './release-title.mjs'      (tests)
 //   node scripts/release-title.mjs                       (actions/auto-pr, actions/pr-checks,
 //                                                         actions/release)
-//   node scripts/release-title.mjs --version-of TITLE    (actions/release)
+//   node scripts/release-title.mjs --version-of TITLE
+//   node scripts/release-title.mjs --releases-of TITLE   (actions/release)
 // The first prints the title for the checkout in the current directory, or
 // nothing when there is no Conventional Commit to release. The second prints
 // the X.Y.Z a `release vX.Y.Z` title names, or nothing when TITLE is not one.
+// The third prints what either kind of title names as JSON, like
+// `release-plan.mjs --json`: [] when TITLE is not a release title.
 
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { HEADER_PATTERN, types } from '../commitlint.config.mjs'
-import { releasePlan } from './release-plan.mjs'
+import { readPackages, releasePlan, releaseRecord } from './release-plan.mjs'
 
 export { unreleased } from './release-plan.mjs'
 
@@ -73,10 +76,29 @@ export function releasedPackages(title) {
   })
 }
 
+// The releaseRecord()s TITLE names, for the checkout in `cwd`.
+export function releasesOf(title, cwd = process.cwd()) {
+  const version = releaseVersion(title)
+  if (version) return [releaseRecord({ name: '', path: '.', version, majorTag: true })]
+  const named = releasedPackages(title)
+  if (named.length === 0) return []
+  const packages = readPackages(cwd) ?? []
+  return named.map(({ name, version }) => {
+    const pkg = packages.find(entry => entry.name === name)
+    if (!pkg) throw new Error(`'${title}' names '${name}', which this repo does not release.`)
+    return releaseRecord({ ...pkg, version })
+  })
+}
+
+const COMMANDS = {
+  '--version-of': releaseVersion,
+  '--releases-of': title => JSON.stringify(releasesOf(title)),
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [flag, title = ''] = process.argv.slice(2)
   try {
-    const out = flag === '--version-of' ? releaseVersion(title) : planTitle(releasePlan())
+    const out = flag ? COMMANDS[flag](title) : planTitle(releasePlan())
     if (out) console.log(out)
   } catch (error) {
     console.error(error.message)
