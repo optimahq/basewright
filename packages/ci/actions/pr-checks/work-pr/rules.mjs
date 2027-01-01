@@ -1,9 +1,19 @@
 // The work-PR rules: what a feat/fix/… PR into dev must look like before it is
 // squash-merged — on top of what every PR needs (../rules.mjs).
 
-import { types } from '../../../commitlint.config.mjs'
+import { TYPES, types } from '../../../commitlint.config.mjs'
 import { BREAKING_FOOTER, branchType as typeOf } from '../../../scripts/types.mjs'
 import { TITLE_PATTERN, checkTracking, code } from '../rules.mjs'
+
+const list = names => new Intl.ListFormat('en').format(names.map(code))
+
+// The packages (release-plan.mjs's readPackages()) that one of FILES changes, as
+// git-cliff will see the squash commit: by folder, or by a file in `include`.
+export function changedPackages(packages, files) {
+  return packages.filter(({ path, include }) =>
+    files.some(file => file.startsWith(`${path}/`) || include.includes(file)),
+  )
+}
 
 const ALLOWED_AUTHORS = ['OWNER', 'MEMBER', 'COLLABORATOR']
 
@@ -14,8 +24,9 @@ const ALLOWED_AUTHORS = ['OWNER', 'MEMBER', 'COLLABORATOR']
  * @param projects        [{ owner, number }] the PR is on (read only when a board is set)
  * @param projectsError   why `projects` could not be read, if it could not
  * @param behindBy        commits on the base branch that the head does not have
+ * @param changed         changedPackages() of the PR; null in a repo that lists none
  * @param config          prConfig(), with projectOwner defaulted to the repo owner
- * @returns {{ fails: string[], warnings: string[] }}
+ * @returns {{ fails: string[], warnings: string[], messages: string[] }}
  */
 export function checkWorkPr({
   pr,
@@ -23,10 +34,12 @@ export function checkWorkPr({
   projects = [],
   projectsError = '',
   behindBy = 0,
+  changed = null,
   config,
 }) {
   const fails = []
   const warnings = []
+  const messages = []
 
   if (pr.base !== config.baseBranch) {
     fails.push(
@@ -81,12 +94,27 @@ export function checkWorkPr({
   }
 
   const breakingCommit = commitMessages.find(message => BREAKING_FOOTER.test(message))
-  if (title?.groups.breaking || breakingCommit) {
+  const breaking = Boolean(title?.groups.breaking || breakingCommit)
+  const names = changed?.map(({ name }) => name)
+  // A PR that changes no listed package releases nothing, whatever its title.
+  if (breaking && names?.length !== 0) {
     const why = title?.groups.breaking
       ? `the title's ${code('!')}`
       : `the BREAKING CHANGE footer in ${code(breakingCommit.split('\n')[0])}`
+    const of = names ? ` of ${list(names)}` : ''
     warnings.push(
-      `Merging this releases a new **major** version (${why}). Make sure that is intended.`,
+      `Merging this releases a new **major** version${of} (${why}). Make sure that is intended.` +
+        // A commit has one type for every folder it touches.
+        (names?.length > 1 ? ' If only one of them breaks, split the PR.' : ''),
+    )
+  }
+
+  if (names && title && types.includes(title.groups.type)) {
+    const bump = breaking ? 'major' : TYPES[title.groups.type].release
+    messages.push(
+      names.length
+        ? `The next release will include ${list(names)}: this PR asks for a ${bump} version.`
+        : 'This PR releases nothing: it changes no package of `.github/release-packages.json`.',
     )
   }
 
@@ -97,5 +125,5 @@ export function checkWorkPr({
     )
   }
 
-  return { fails, warnings }
+  return { fails, warnings, messages }
 }

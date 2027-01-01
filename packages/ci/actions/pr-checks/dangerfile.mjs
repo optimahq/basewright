@@ -4,11 +4,14 @@
 // rules of the PR's kind (PR_KIND) decide: work-pr/rules.mjs or
 // release-pr/rules.mjs.
 
+import { execFileSync } from 'node:child_process'
 import process from 'node:process'
 
+import { rangeProblems } from '../../scripts/bump-packages.mjs'
+import { readPackages, releasePlan } from '../../scripts/release-plan.mjs'
 import { checkReleasePr } from './release-pr/rules.mjs'
 import { prConfig } from './rules.mjs'
-import { checkWorkPr } from './work-pr/rules.mjs'
+import { changedPackages, checkWorkPr } from './work-pr/rules.mjs'
 
 const PROJECTS_QUERY = `
   query($owner: String!, $repo: String!, $number: Int!) {
@@ -46,6 +49,27 @@ async function projectsOf({ owner, repo, number }) {
     .map(({ project }) => ({ number: project.number, owner: project.owner?.login ?? '' }))
 }
 
+// The files the PR changes, both names of a renamed one.
+function changedFiles() {
+  const range = `origin/${process.env.BASE_REF}...${process.env.HEAD_SHA}`
+  const out = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', range], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  return out.split('\0').filter(Boolean)
+}
+
+// What the rules need to know of a repo that lists its packages
+// (.github/release-packages.json); nothing in any other. A mistake in the file
+// is a fail of the PR.
+function packageFacts(kind) {
+  const packages = readPackages()
+  if (!packages) return {}
+  return kind === 'release'
+    ? { rangeProblems: rangeProblems(releasePlan(), packages) }
+    : { changed: changedPackages(packages, changedFiles()) }
+}
+
 export default async function () {
   const { pr } = danger.github
   const owner = pr.base.repo.owner.login
@@ -60,6 +84,13 @@ export default async function () {
     } catch (error) {
       projectsError = error instanceof Error ? error.message : String(error)
     }
+  }
+
+  let facts = {}
+  try {
+    facts = packageFacts(process.env.PR_KIND)
+  } catch (error) {
+    fail(error.message)
   }
 
   const check = process.env.PR_KIND === 'release' ? checkReleasePr : checkWorkPr
@@ -86,6 +117,7 @@ export default async function () {
     behindBy: Number.parseInt(process.env.BEHIND_BY ?? '', 10) || 0,
     mergeCommits: Number.parseInt(process.env.MERGE_COMMITS ?? '', 10) || 0,
     config,
+    ...facts,
   })
 
   for (const message of fails) fail(message)

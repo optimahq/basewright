@@ -16,11 +16,14 @@
 #                         branch, branch name, title type = branch type, type
 #                         label, assignee, author, milestone, project board,
 #                         description; warnings for size, major release, behind
-#                         base. Release PR: base branch, the exact title
+#                         base; in a repo that lists its packages
+#                         (.github/release-packages.json), which ones it will
+#                         release. Release PR: base branch, the exact title
 #                         scripts/release-title.mjs computes (git-cliff), the
 #                         `release` label, assignee, milestone, board,
 #                         description, dev not behind main and without merge
-#                         commits; a warning for a major release, and once it
+#                         commits, no listed package left needing an older
+#                         version of a released one; a warning for a major release, and once it
 #                         passes, how to ship it (the `ship` label). Posts one PR
 #                         comment listing them.
 #

@@ -1,0 +1,30 @@
+# Publishes the packages of a release to npm with trusted publishing (no
+# token), one after the other in the order of .github/release-packages.json, so
+# a package comes after the ones it needs. For a repo that lists its packages
+# there; actions/release's `packages` output is the input. publish-npm.sh.
+#
+# Every version is checked before the first publish, and one npm already has is
+# skipped, so a failed job can be run again. It installs with `npm ci` and runs
+# `npm run build` at the repo root when there is one.
+#
+# The job needs `id-token: write`, and a checkout of the release set up by
+# actions/setup with `node-registry-url: https://registry.npmjs.org`. npm must
+# trust the workflow for each package, which takes a first publish by hand.
+name: Publish to npm
+description: Publish the packages of a release to npm in order, skipping versions it already has.
+inputs:
+  packages:
+    description: The release action's `packages` output, a JSON list of { name, path, version, tag }.
+    default: ''
+  tag:
+    description: Instead of `packages`, one release to publish by hand, <package>-vX.Y.Z.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Publish
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        TAG: ${{ inputs.tag }}
+      run: bash "$GITHUB_ACTION_PATH/publish-npm.sh"

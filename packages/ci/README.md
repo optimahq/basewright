@@ -136,6 +136,35 @@ If something moved in the meantime, nothing is pushed: remove the label and add 
 
 > There's no hotfix path straight to `main`. A fix goes `fix/…` → `dev` → release PR like any other change. `main` only ever moves through a release.
 
+### Several packages in one repo
+
+A repo can hold several npm packages, each with its own version. List them in `.github/release-packages.json`:
+
+```json
+[
+  { "name": "contract", "path": "packages/contract" },
+  { "name": "client", "path": "packages/client" }
+]
+```
+
+| Key        | Meaning                                                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `name`     | used in the tags and the release title: `contract-v1.1.0`                                                                    |
+| `path`     | the package's folder. Only commits that change it count towards its version                                                  |
+| `include`  | optional: files outside the folder that change what the package ships, such as a shared `tsconfig.base.json`                 |
+| `majorTag` | optional: `true` keeps a moving `<name>-vX` tag on the newest release, for packages that are used by tag and not through npm |
+
+The flow stays the same, with these differences:
+
+- **Order matters.** Packages are published from top to bottom, so list a package after the ones it needs.
+- **The release PR** names what it releases, `feat: release contract v1.1.0, client v0.4.0`, with one changelog section per package. Changes outside every package release nothing.
+- **The release** is one commit with every tag on it, pushed together, and one GitHub Release per package.
+- **A work PR** gets a comment that says which packages it will release. A commit has one type for every folder it touches, so a breaking change to one package shouldn't touch another: the check warns about it.
+- **Packages that need each other** are written as `^X.Y.Z` or `~X.Y.Z`. When both are released, the range is raised to the new version. When only the needed one is, and the other would refuse its new version, the release PR's check fails until the other one changes too.
+- **A mistake in the file** (a missing folder, a repeated name, a private package, an unknown key) fails the check and stops the release.
+
+To move a repo that already has releases, first tag the last one for its package (`contract-v1.0.1` on the commit of `v1.0.1`); a package with no tag starts at `0.1.0`. Then, in `release.yml` and `deploy.yml`, pass `packages` and `sha` in place of `tag`. Both templates show how, and [`actions/publish-npm`](actions/publish-npm/action.yml) publishes them to npm in order. Run `basewright-ci sync` once to protect the new tags.
+
 ## Work types
 
 [`config/types.json`](config/types.json) is the only place a type is defined. Each type works as a branch prefix, a Conventional Commit and PR-title type, and a PR label.
@@ -155,7 +184,7 @@ A `!` after the type (`feat!: …`), or a `BREAKING CHANGE:` footer, makes any t
 | ---------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
 | `ci: protect main`                 | active   | no deletion, no force-push, linear history                                                 |
 | `ci: protect dev`                  | active   | no deletion, no force-push, linear history                                                 |
-| `ci: protect release tags`         | active   | a `vX.Y.Z` tag is never moved or deleted; the major tag `vX` still moves                   |
+| `ci: protect release tags`         | active   | a `vX.Y.Z` or `<package>-vX.Y.Z` tag is never moved or deleted; major tags still move      |
 | `ci: require pull request`         | disabled | `dev` changes only via a squash-merged work PR that passed `pr-check / Work PR`            |
 | `ci: require release pull request` | disabled | nobody but GitHub Actions can update `main`, so the release PR's merge buttons are blocked |
 
@@ -255,12 +284,13 @@ Repo variables (`.github/actions.env`) or the shared `config/actions.env`:
 | `actions/auto-pr`                   | opens or updates the work PR of a branch, or the release PR of `dev`                                      |
 | `actions/pr-checks`                 | commitlint on the title and commits, then Danger rules for the PR's kind                                  |
 | `actions/release`                   | verifies, fast-forwards, tags and publishes the release on the `ship` label                               |
+| `actions/publish-npm`               | publishes the packages of a release to npm, in order                                                      |
 | `actions/setup`                     | `actions/checkout` + `actions/setup-node`, every input of both settable                                   |
 | `bin/`, `lib/`                      | the `basewright-ci` CLI: `onboard`, `sync`, `reset-labels`, `commit-msg`                                  |
 | `templates/`                        | the files `onboard` writes into a repo                                                                    |
 | `config/`                           | types, shared variables, repo settings, rulesets, the git-cliff config                                    |
 | `renovate/tooling.json`             | Renovate preset for the shared tooling (`github>optimahq/basewright//packages/ci/renovate/tooling#ci-v3`) |
-| `commitlint.config.mjs`, `scripts/` | the commit rules, the release title and the changelog                                                     |
+| `commitlint.config.mjs`, `scripts/` | the commit rules, the versions, the release title and the changelog                                       |
 
 ## Setup action
 
@@ -343,9 +373,9 @@ The same flow applies here, with the same four workflows in [`.github/workflows`
 
 - **PR Checks** adds a `Validate` job: `npm run build`, `check`, `lint`, `lint:ci`, `format:check`, `typecheck` and `test`, for every package. Release waits for it too, so a red test holds the release.
 - **`dev` changes only through a PR**, admins included: [`.github/rulesets/require-pull-request.json`](../../.github/rulesets/require-pull-request.json) turns `ci: require pull request` on, requires `Validate` too, and lets only GitHub Actions bypass it.
-- **Release** (the `ship` label) moves `vX.Y.Z` and the major tag `vX`, which is how every onboarded repo gets the release.
+- **Release** (the `ship` label) releases the packages of [`.github/release-packages.json`](../../.github/release-packages.json) that changed, and moves the major tag `ci-vX`, which is how every onboarded repo gets a release of this package.
 - **Third-party actions** are pinned to a commit SHA, with the version in a comment. [`renovate.json`](../../renovate.json) updates them, `danger`, `git-cliff`, `@commitlint/cli` and the Claude Code version, on top of the shared preset.
-- **Deploy** publishes the package that a `<package>-vX.Y.Z` tag names to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (no token). Set it up once per package on npmjs.com for `optimahq/basewright`, workflow `release.yml` (and `deploy.yml` for runs by hand), environment `npm`. A version npm already has is skipped.
+- **Deploy** publishes the packages of a release to npm, or the one a `<package>-vX.Y.Z` tag names when run by hand, with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (no token). A new package is published by hand once; then set it up, once per package, on npmjs.com for `optimahq/basewright`, workflow `release.yml` (and `deploy.yml` for runs by hand), environment `npm`. A version npm already has is skipped.
 
 `test/self-workflows.test.mjs` keeps them in step with the templates: the same files and job names, local actions only.
 

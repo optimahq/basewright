@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# publish-npm.sh — publishes the packages of a release to npm, one after the
-# other in the order given. Run by the Deploy workflow (.github/workflows/deploy.yml)
-# in the root of a checkout of the release.
+# publish-npm.sh — actions/publish-npm: publishes the packages of a release to
+# npm, one after the other in the order given. Runs in the root of a checkout of
+# the release.
 #
 # Every package is checked before the first one is published, and a version npm
 # already has is skipped, so a run that failed half-way can be run again.
@@ -54,7 +54,7 @@ done
 if [ ${#todo[@]} -eq 0 ]; then exit 0; fi
 
 npm ci --ignore-scripts --no-audit --no-fund
-npm run build
+npm run build --if-present
 for path in "${todo[@]}"; do
   npm publish --workspace "$path" --provenance --access public --ignore-scripts
 done

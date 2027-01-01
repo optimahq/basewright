@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { checkWorkPr } from '../actions/pr-checks/work-pr/rules.mjs'
+import { changedPackages, checkWorkPr } from '../actions/pr-checks/work-pr/rules.mjs'
 import { PR_CONFIG, failsWith } from './helpers.mjs'
 
 // A PR that passes every rule; each test changes one thing.
@@ -29,7 +29,7 @@ function check({ pr = {}, ...rest } = {}) {
 }
 
 test('a complete PR passes with no warnings', () => {
-  assert.deepEqual(check(), { fails: [], warnings: [] })
+  assert.deepEqual(check(), { fails: [], warnings: [], messages: [] })
 })
 
 test('base must be dev', () => {
@@ -80,4 +80,39 @@ test('warnings: size, major release, behind base', () => {
   for (const result of [check({ pr: { changedLines: 501 } }), check({ behindBy: 1 })]) {
     assert.deepEqual(result.fails, [])
   }
+})
+
+// ---- a repo that lists its packages -------------------------------------------
+const CONTRACT = { name: 'contract', path: 'packages/contract', include: ['tsconfig.base.json'] }
+const CLIENT = { name: 'client', path: 'packages/client', include: [] }
+
+test('changedPackages: by folder or `include`, in the listed order', () => {
+  const changed = (...files) => changedPackages([CONTRACT, CLIENT], files).map(({ name }) => name)
+  assert.deepEqual(changed('packages/client/a.ts', 'packages/contract/b.ts'), [
+    'contract',
+    'client',
+  ])
+  assert.deepEqual(changed('tsconfig.base.json'), ['contract'])
+  assert.deepEqual(changed('README.md', 'packages/client-old/a.ts', 'packages/client'), [])
+})
+
+test('says which packages it releases, and with what version', () => {
+  const message = (title, changed) => check({ pr: { title }, changed }).messages[0]
+  assert.match(
+    message('feat: x', [CONTRACT, CLIENT]),
+    /include `contract` and `client`: this PR asks for a minor version/,
+  )
+  assert.match(message('feat!: x', [CLIENT]), /include `client`: .* a major version/)
+  assert.match(message('feat: x', []), /releases nothing/)
+  const fix = check({ pr: { title: 'fix: x', head: 'fix/x', labels: ['fix'] }, changed: [CLIENT] })
+  assert.match(fix.messages[0], /a patch version/)
+  assert.deepEqual(fix.fails, [])
+})
+
+test('a breaking PR names what it breaks, and warns when that is more than one package', () => {
+  const warnings = changed => check({ pr: { title: 'feat!: x' }, changed }).warnings
+  assert.match(warnings([CLIENT])[0], /\*\*major\*\* version of `client` /)
+  assert.doesNotMatch(warnings([CLIENT])[0], /split/)
+  assert.match(warnings([CONTRACT, CLIENT])[0], /of `contract` and `client` .*split the PR/)
+  assert.deepEqual(warnings([]), [])
 })
