@@ -8,7 +8,7 @@
 # release PR it also creates the `ship` label, which releases it
 # (templates/.github/workflows/release.yml), but never adds it. Each is
 # best-effort: a failure is a warning, and the PR check then names what is
-# missing.
+# missing. `basewright-ci sync` creates the same labels up front (lib/labels.mjs).
 #
 # Env: GH_TOKEN (GITHUB_TOKEN: its edits start no workflow), PROJECT_TOKEN (the
 # board, out of GITHUB_TOKEN's reach), GH_REPO, PR_URL, PR_LABEL, plus the
@@ -17,7 +17,7 @@ set -uo pipefail
 
 if [ "$PR_LABEL" = release ]; then
   color=0E8A16
-  description="Release PR: ${AUTO_BASE_BRANCH:?} → ${AUTO_RELEASE_BRANCH:?}"
+  description="The release PR, opened by Auto PR"
 else
   color="$(node "$(dirname "${BASH_SOURCE[0]}")/../../scripts/types.mjs" color "$PR_LABEL")"
   description="Changes for '$PR_LABEL' branches"
@@ -26,7 +26,7 @@ fi
 gh label create "$PR_LABEL" --color "$color" --description "$description" >/dev/null 2>&1
 if [ "$PR_LABEL" = release ]; then
   gh label create ship --color 5319E7 \
-    --description "Releases the release PR: fast-forwards $AUTO_RELEASE_BRANCH to $AUTO_BASE_BRANCH" >/dev/null 2>&1
+    --description "Add it to the release PR to release it" >/dev/null 2>&1
 fi
 
 # REST, not `gh pr edit`: that one reads the PR's team review requests over

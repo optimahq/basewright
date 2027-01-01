@@ -58,6 +58,7 @@
     "lint:ci": "shellcheck actions/*/*.sh scripts/*.sh && shellcheck --shell=sh ../../.husky/commit-msg templates/.husky/commit-msg && actionlint",
     "test": "node --test 'test/*.test.mjs'",
     "gh:sync": "node bin/cli.mjs sync -C ../..",
+    "gh:reset-labels": "node bin/cli.mjs reset-labels -C ../..",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

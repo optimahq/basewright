@@ -127,6 +127,52 @@ export const updateRuleset = (repo, id, body) =>
 export const deleteRuleset = (repo, id) =>
   gh(['api', '-X', 'DELETE', `repos/${repo}/rulesets/${id}`])
 
+// ---- labels ------------------------------------------------------------------
+const LABELS_QUERY = `
+  query($owner: String!, $name: String!, $endCursor: String) {
+    repository(owner: $owner, name: $name) {
+      labels(first: 100, after: $endCursor) {
+        nodes {
+          name color description isDefault
+          issues { totalCount }
+          pullRequests { totalCount }
+        }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }`
+const LABEL_ROWS =
+  '.data.repository.labels.nodes[] | {name, color, description, isDefault, ' +
+  'uses: (.issues.totalCount + .pullRequests.totalCount)} | tojson'
+
+// The repo's labels: [{ name, color, description, isDefault, uses }]. isDefault:
+// GitHub added it when the repo was created; uses: the issues and PRs with it.
+export function listLabels(repo) {
+  const [owner, name] = repo.split('/')
+  const args = ['-f', `owner=${owner}`, '-f', `name=${name}`, '-f', `query=${LABELS_QUERY}`]
+  // One JSON object per line, over every page.
+  const lines = gh(['api', 'graphql', '--paginate', ...args, '--jq', LABEL_ROWS])
+  return lines
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line))
+}
+
+const labelPath = (repo, name) => `repos/${repo}/labels/${encodeURIComponent(name)}`
+
+export const createLabel = (repo, label) =>
+  gh(['api', '-X', 'POST', `repos/${repo}/labels`, '--input', '-'], {
+    input: JSON.stringify(label),
+  })
+
+// Renames too, so the issues and PRs with the label keep it.
+export const updateLabel = (repo, current, { name, color, description }) =>
+  gh(['api', '-X', 'PATCH', labelPath(repo, current), '--input', '-'], {
+    input: JSON.stringify({ new_name: name, color, description }),
+  })
+
+export const deleteLabel = (repo, name) => gh(['api', '-X', 'DELETE', labelPath(repo, name)])
+
 // The API's answer when rulesets need a paid plan (a private repo on GitHub Free).
 export const rulesetsUnavailable = error =>
   /upgrade to github pro|make this repository public/i.test(error.message)

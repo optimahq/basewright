@@ -2,14 +2,14 @@
 
 The shared layer of every managed repo. For each file a repo can add or override keys in its own `.github/` copy, and the repo's value wins (`basewright-ci sync --help` has the table). JSON files deep-merge; top-level keys starting with `$` are comments and are never sent to GitHub.
 
-| File                                        | What it is                                                 | Read by                                       |
-| ------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| [`types.json`](#typesjson)                  | the work types                                             | commitlint, release title, PR checks, auto-pr |
-| [`cliff.toml`](cliff.toml)                  | git-cliff: the next version and the release PR's changelog | release title, auto-pr, PR checks, release    |
-| [`actions.env`](actions.env)                | shared Actions variables, read at run time (never pushed)  | the actions (`scripts/shared-vars.mjs`)       |
-| [`secrets.env.example`](#secretsenvexample) | the shared secrets every repo gets                         | `basewright-ci sync`                          |
-| [`repo-settings.json`](#repo-settingsjson)  | repository settings                                        | `basewright-ci sync`                          |
-| [`rulesets/`](#rulesets)                    | branch and tag rulesets                                    | `basewright-ci sync`                          |
+| File                                        | What it is                                                 | Read by                                               |
+| ------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------- |
+| [`types.json`](#typesjson)                  | the work types                                             | commitlint, release title, PR checks, auto-pr, `sync` |
+| [`cliff.toml`](cliff.toml)                  | git-cliff: the next version and the release PR's changelog | release title, auto-pr, PR checks, release            |
+| [`actions.env`](actions.env)                | shared Actions variables, read at run time (never pushed)  | the actions (`scripts/shared-vars.mjs`)               |
+| [`secrets.env.example`](#secretsenvexample) | the shared secrets every repo gets                         | `basewright-ci sync`                                  |
+| [`repo-settings.json`](#repo-settingsjson)  | repository settings                                        | `basewright-ci sync`                                  |
+| [`rulesets/`](#rulesets)                    | branch and tag rulesets                                    | `basewright-ci sync`                                  |
 
 `sync` refuses unknown keys in `repo-settings.json` and in rulesets (GitHub would silently ignore them); the allowlists are in `lib/config.mjs` — extend them when GitHub adds a field.
 
@@ -18,7 +18,7 @@ The shared layer of every managed repo. For each file a repo can add or override
 **The** list of work types — the only place a type is defined. A type is at once a branch prefix (`<type>/<description>`), a Conventional Commit and PR-title type, and a PR label.
 
 - `release`: the bump a commit of that type triggers (`minor` | `patch`); `!` or a `BREAKING CHANGE` footer makes any type major. This is the only place the bump is set: `scripts/changelog.mjs` hands the minor types to git-cliff, and `cliff.toml` names none. `feat` must stay `minor` — git-cliff bumps it minor regardless.
-- `color`: its label's color (label description: "Changes for '<type>' branches").
+- `color`: its label's color (label description: "Changes for '<type>' branches"). `basewright-ci sync` applies a change to existing labels; auto-pr only creates missing ones.
 - **Key order is precedence**: the release PR's title takes the first type among the released commits (`scripts/release-title.mjs`), so keep the minor types first.
 
 Read by `commitlint.config.mjs` (hook + PR check), `scripts/release-title.mjs`, `actions/pr-checks` and `actions/auto-pr`. This repo uses `refact`, never `refactor`.

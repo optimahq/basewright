@@ -1,4 +1,5 @@
-// sync.mjs — `basewright-ci sync`: make GitHub repos match the config files.
+// sync.mjs — `basewright-ci sync`: make GitHub repos match the config files, and
+// `basewright-ci reset-labels`, its labels part alone, deleting every other label.
 // lib/config.mjs reads what each repo should have; lib/github.mjs reads and
 // writes what it has. Every step prints what it does; --dry-run stops before
 // any write.
@@ -9,19 +10,21 @@ import { parseArgs } from 'node:util'
 
 import { desiredState, diffTopLevel, secretValue, sharedSecretsDir } from './config.mjs'
 import * as github from './github.mjs'
-import { bold, confirm, dim, fail, info, ok, step, warn } from './log.mjs'
+import { LABELS, labelChanges } from './labels.mjs'
+import { bold, confirm, dim, fail, info, ok, step, warn, yellow } from './log.mjs'
 
 const CI_ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const SHARED_DIR = join(CI_ROOT, 'config')
-const SECTIONS = ['vars', 'secrets', 'settings', 'rulesets']
+const SECTIONS = ['vars', 'secrets', 'settings', 'rulesets', 'labels']
 // Rulesets named like this are managed here, and --prune may delete them.
 const MANAGED_RULESET_PREFIX = 'ci: '
 
 export const HELP = `Usage: basewright-ci sync [options]
 
 Make the GitHub repo of the checkout you run it in match the config files:
-Actions variables and secrets, repository settings and branch rulesets. Each comes from two layers; for any
-key, the repo's own value wins.
+Actions variables and secrets, repository settings, branch rulesets and PR
+labels. All but the labels come from two layers; for any key, the repo's own
+value wins.
 
                         shared, every repo               the repo's own
   variables             config/actions.env               .github/actions.env
@@ -34,6 +37,11 @@ key, the repo's own value wins.
     time, so changing one only needs a new release of this package.
   - JSON files deep-merge; top-level keys starting with $ are comments. A
     ruleset is matched to the one on GitHub by its "name".
+  - The labels are the same in every repo: one per type in config/types.json,
+    \`release\` and \`ship\`. The ones GitHub adds to a new repo (bug,
+    enhancement, …) are deleted, also from the issues and PRs that have them
+    (asks first); the repo's own labels stay. \`basewright-ci reset-labels\`
+    deletes those too.
   - KEY_FILE=path in a secrets file sets KEY from that file's contents.
   - Secrets files are gitignored. <secrets> is $CI_SECRETS_DIR, else config/ in
     a git checkout of this package, else ~/.config/basewright-ci.
@@ -116,6 +124,10 @@ function printPlan(ctx, repo, dir, want) {
     info(`  ${bold('rulesets')}`)
     for (const { file, body } of rulesets)
       info(`    ${body.name.padEnd(34)} ${dim(`${body.enforcement} · ${file}`)}`)
+  }
+  if (ctx.on('labels')) {
+    info(`  ${bold('labels')}`)
+    info(`    ${LABELS.map(({ name }) => name).join(' ')}`)
   }
   info()
 }
@@ -234,6 +246,43 @@ async function syncRulesets(ctx, repo, rulesets) {
   }
 }
 
+function printLabelChanges({ create, update, remove }, what) {
+  if (remove.length) {
+    step(`${what} to delete, also from the issues and PRs that have them:`)
+    for (const { name, uses } of remove)
+      info(`    - ${name}${uses ? yellow(` (on ${uses} issue(s) or PR(s))`) : ''}`)
+  }
+  if (create.length + update.length === 0) return
+  step('Labels to create or update')
+  for (const { name } of create) info(`    create ${name}`)
+  for (const { from, to } of update)
+    info(`    update ${to.name}${from.name === to.name ? '' : ` (now '${from.name}')`}`)
+}
+
+// Deletes first, then creates. Ours that exist are updated in place, so the PRs
+// that have them keep them.
+function applyLabelChanges(repo, { create, update, remove }) {
+  for (const { name } of remove) github.deleteLabel(repo, name)
+  for (const label of create) github.createLabel(repo, label)
+  for (const { from, to } of update) github.updateLabel(repo, from.name, to)
+  ok(`labels: ${remove.length} deleted, ${create.length} created, ${update.length} updated`)
+}
+
+const nothingToDo = ({ create, update, remove }) =>
+  create.length + update.length + remove.length === 0
+
+async function syncLabels(ctx, repo) {
+  const changes = labelChanges(github.listLabels(repo))
+  if (nothingToDo(changes)) return ok('labels already match')
+  printLabelChanges(changes, "GitHub's default labels")
+  if (ctx.dryRun) return
+  if (changes.remove.length && !ctx.yes && !(await confirm('Delete these default labels?'))) {
+    warn('Kept.')
+    changes.remove = []
+  }
+  applyLabelChanges(repo, changes)
+}
+
 async function syncRepo(ctx, repo, dir) {
   const want = desiredState({ sharedDir: SHARED_DIR, secretsDir: ctx.secretsDir, repoDir: dir })
   printPlan(ctx, repo, dir, want)
@@ -263,6 +312,7 @@ async function syncRepo(ctx, repo, dir) {
   if (ctx.on('secrets')) await syncSecrets(ctx, repo, want.secrets)
   if (ctx.on('settings') && want.settings) syncSettings(ctx, repo, want.settings)
   if (ctx.on('rulesets') && want.rulesets.length) await syncRulesets(ctx, repo, want.rulesets)
+  if (ctx.on('labels')) await syncLabels(ctx, repo)
 
   info()
   ok(ctx.dryRun ? 'Dry run complete — nothing was changed.' : bold(`Sync complete for ${repo}.`))
@@ -308,6 +358,67 @@ export async function sync(argv) {
     }
     const { repo, dir } = resolveTarget(opts)
     await syncRepo(ctx, repo, dir)
+    return 0
+  } catch (error) {
+    fail(error.message)
+    return 1
+  }
+}
+
+export const RESET_LABELS_HELP = `Usage: basewright-ci reset-labels [options]
+
+Delete every label of the GitHub repo that is not one of ours, the ones you made
+yourself too, then create ours: one per type in config/types.json, \`release\`
+and \`ship\`. Changes nothing else. A deleted label also disappears from the
+issues and PRs that have it, and cannot be restored. Ours that already exist are
+corrected in place, so open PRs keep them.
+
+Options:
+  -C, --repo-dir DIR      Checkout of the repo (default: .)
+  -R, --repo OWNER/REPO   Its slug (default: from the checkout's origin remote)
+  -n, --dry-run           Show what would change; change nothing
+  -y, --yes               Skip the confirmation
+  -h, --help              Show this help
+
+Requires gh, authenticated with write access to the repo.`
+
+export async function resetLabels(argv) {
+  let opts
+  try {
+    opts = parseArgs({
+      args: argv,
+      options: {
+        'repo-dir': { type: 'string', short: 'C' },
+        repo: { type: 'string', short: 'R' },
+        'dry-run': { type: 'boolean', short: 'n' },
+        yes: { type: 'boolean', short: 'y' },
+        help: { type: 'boolean', short: 'h' },
+      },
+    }).values
+  } catch (error) {
+    fail(`${error.message} (try --help)`)
+    return 1
+  }
+  if (opts.help) {
+    console.log(RESET_LABELS_HELP)
+    return 0
+  }
+
+  try {
+    const { repo } = resolveTarget(opts)
+    github.requireAuth()
+    const changes = labelChanges(github.listLabels(repo), { all: true })
+    if (nothingToDo(changes)) {
+      ok(`the labels of ${repo} already match`)
+      return 0
+    }
+    printLabelChanges(changes, 'Labels')
+    if (opts['dry-run']) {
+      ok('Dry run complete — nothing was changed.')
+      return 0
+    }
+    if (!opts.yes && !(await confirm(`Replace the labels of ${repo}?`))) throw new Error('Aborted.')
+    applyLabelChanges(repo, changes)
     return 0
   } catch (error) {
     fail(error.message)

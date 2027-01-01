@@ -85,7 +85,8 @@ Bring a repo under the shared rules in one step. In the repo's checkout it:
   5. commits it all as \`ci: onboard <ci repo>\`.
 Then, unless --no-push:
   6. creates the dev branch on GitHub if it is missing;
-  7. runs \`basewright-ci sync\` (variables, secrets, settings, rulesets);
+  7. runs \`basewright-ci sync\` (variables, secrets, settings, rulesets,
+     labels);
   8. pushes the branch. The auto-pr.yml it adds runs on that very push and
      opens the PR into dev. Review and squash-merge it.
 
@@ -401,7 +402,7 @@ async function run(opts) {
   if (opts.push) {
     info(`  ${bold('GitHub')} ${dim(`(${repo})`)}`)
     if (!devExists) info(`    create branch dev from ${baseRef}`)
-    info('    sync: variables, secrets, settings, rulesets')
+    info('    sync: variables, secrets, settings, rulesets, labels')
     info(`    push ${opts.branch} → auto-pr.yml opens the PR into dev`)
   } else {
     info(`  ${dim('--no-push: GitHub is left untouched')}`)
