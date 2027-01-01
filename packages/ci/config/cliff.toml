@@ -1,6 +1,6 @@
 # git-cliff (https://git-cliff.org): the next version and the changelog of the
 # release PR, from the Conventional Commits on dev since the last vX.Y.Z tag.
-# Read by scripts/release-title.mjs (the title) and actions/auto-pr (the body);
+# Read through scripts/release-plan.mjs (the versions, the title and the body);
 # actions/pr-checks recomputes the title with it, actions/release recomputes it
 # on main and falls back to it for the GitHub Release notes.
 #
@@ -28,7 +28,8 @@ conventional_commits = true
 # is linear (main fast-forwards to dev), but a merge that slipped in is skipped.
 filter_unconventional = true
 protect_breaking_commits = true
-# Only vX.Y.Z: the moving major tags (v1) would otherwise end the range.
+# Only vX.Y.Z: the moving major tags (v1) would otherwise end the range. For one
+# of several packages, scripts/changelog.mjs replaces this and initial_tag.
 tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 commit_parsers = [
   { message = "^chore\\(release\\):", skip = true },

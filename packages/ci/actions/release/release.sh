@@ -61,6 +61,11 @@ if [ "$title" != "$PR_TITLE" ]; then
   exit 1
 fi
 version="$(version_of "$title")"
+# A title for several packages (.github/release-packages.json) has no single version.
+if [ -z "$version" ]; then
+  echo "::error::'$title' releases several packages, which this action cannot do yet. Nothing was released."
+  exit 1
+fi
 tag="v$version"
 echo "tag=$tag" >> "$GITHUB_OUTPUT"
 

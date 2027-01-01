@@ -4,9 +4,10 @@
 # AUTO_BASE_BRANCH (dev): the release PR into AUTO_RELEASE_BRANCH (main).
 #
 # Finds the open dev → main PR or opens one, and keeps its title on the release
-# merging it would cut: `<type>[!]: release vX.Y.Z`
-# (scripts/release-title.mjs, git-cliff). The body is the changelog of the
-# unreleased commits (scripts/changelog.mjs); when the Describe step runs it puts a
+# merging it would cut: `<type>[!]: release vX.Y.Z`, or the packages and their
+# versions (scripts/release-title.mjs, git-cliff). The body is the changelog of
+# the unreleased commits, one section per package when the repo lists several
+# (scripts/release-plan.mjs); when the Describe step runs it puts a
 # summary above it, so here only a new PR gets the bare changelog. Writes to
 # GITHUB_OUTPUT:
 #   label      release
@@ -30,12 +31,12 @@ fi
 
 title="$(node "$ci_root/scripts/release-title.mjs")"
 if [ -z "$title" ]; then
-  echo "::notice::'$head' has no Conventional Commit since the last release; no release PR to open."
+  echo "::notice::'$head' has no Conventional Commit to release; no release PR to open."
   exit 0
 fi
 
 changelog="$RUNNER_TEMP/auto-pr-changelog.md"
-node "$ci_root/scripts/changelog.mjs" --unreleased --bump > "$changelog"
+node "$ci_root/scripts/release-plan.mjs" --changelog > "$changelog"
 echo "changelog=$changelog" >> "$GITHUB_OUTPUT"
 
 pr="$(gh pr list --head "$head" --base "$base" --state open --json url,title --jq '.[0] // empty')"

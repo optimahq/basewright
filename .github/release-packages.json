@@ -1,0 +1,4 @@
+[
+  { "name": "config", "path": "packages/config" },
+  { "name": "ci", "path": "packages/ci", "majorTag": true }
+]
