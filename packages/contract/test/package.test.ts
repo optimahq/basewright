@@ -7,7 +7,9 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
-const ENTRY_POINTS = ['http', 'common']
+const SHARED = ['http', 'common']
+const PROFILES = ['node-express']
+const FOLDERS = [...SHARED, ...PROFILES.map(name => `profiles/${name}`)]
 
 // `npm pack --json` prints an array in some npm versions and an object keyed by
 // package name in others.
@@ -48,7 +50,7 @@ test('only the compiled files are packed', () => {
       !['LICENSE', 'README.md', 'package.json'].includes(file),
   )
   assert.deepEqual(unexpected, [])
-  for (const name of ENTRY_POINTS) {
+  for (const name of FOLDERS) {
     for (const extension of ['js', 'd.ts']) {
       assert.ok(files.includes(`dist/${name}/index.${extension}`), `${name} ${extension}`)
     }
@@ -56,7 +58,7 @@ test('only the compiled files are packed', () => {
 })
 
 test('the shared part needs zod and nothing else', () => {
-  for (const name of ENTRY_POINTS) {
+  for (const name of SHARED) {
     for (const extension of ['js', 'd.ts']) {
       const file = `dist/${name}/index.${extension}`
       assert.deepEqual([...new Set(importsOf(file))], ['zod'], file)
@@ -64,8 +66,28 @@ test('the shared part needs zod and nothing else', () => {
   }
 })
 
+test('what the profiles share needs zod and Node, and no framework', () => {
+  const imports = importsOf('dist/server/index.js')
+  assert.deepEqual([...new Set(imports)].sort(), ['node:http', 'zod'])
+  assert.deepEqual([...new Set(importsOf('dist/server/index.d.ts'))], ['zod'])
+})
+
+test('a profile needs zod, Node and at most the types of its framework', () => {
+  const imports = importsOf('dist/profiles/node-express/index.js')
+  assert.deepEqual([...new Set(imports)].sort(), ['node:crypto', 'node:http', 'zod'])
+  const types = importsOf('dist/profiles/node-express/index.d.ts')
+  assert.deepEqual([...new Set(types)].sort(), ['express', 'zod'])
+})
+
 test('the files behind an entry point stay private', async () => {
-  for (const name of ['http/envelope', 'http/index.js', 'dist/http/index.js', 'common/json']) {
+  for (const name of [
+    'http/envelope',
+    'http/index.js',
+    'dist/http/index.js',
+    'common/json',
+    'profiles/node-express',
+    'server',
+  ]) {
     await assert.rejects(import(`@basewright/contract/${name}`), {
       code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
     })
